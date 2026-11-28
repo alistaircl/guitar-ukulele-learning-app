@@ -164,3 +164,25 @@ test('Start button starts the practice session (issue #600)', async () => {
   // Playback begins: current chord diagram is rendered
   await waitFor(() => expect(screen.queryByRole('img', { name: /Chord diagram for/ })).toBeTruthy(), { timeout: 8000 });
 });
+
+// Regression guard for issue #671: selecting a different song from the
+// Practice mode dropdown updates the displayed song (chords, lyrics, BPM).
+test('song selector dropdown changes the displayed song (issue #671)', () => {
+  const { getByText, getByLabelText, queryByText } = render(<PracticeMode />);
+
+  // Default song is Somewhere Over the Rainbow (id: 1, BPM 66)
+  expect(getByText(/66 BPM/)).toBeTruthy();
+  expect(queryByText('79 BPM')).toBeNull(); // Thinking Out Loud not shown
+
+  // Select 'Thinking Out Loud' from the dropdown
+  const selector = getByLabelText(/Select song to practice/);
+  fireEvent.change(selector, { target: { value: '7' } });
+
+  // Displayed song should now be Thinking Out Loud (id: 7, BPM 79)
+  expect(getByText(/79 BPM/)).toBeTruthy();
+  expect(queryByText(/66 BPM/)).toBeNull();
+  // Lyrics should reflect the new song (verse appears at least once)
+  expect(
+    screen.getAllByText("When your legs don't work like they used to before").length
+  ).toBeGreaterThanOrEqual(1);
+});
