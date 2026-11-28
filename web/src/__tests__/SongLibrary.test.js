@@ -63,3 +63,30 @@ test('all practice-song chords resolve to a chord-library diagram', () => {
   }
   expect(missing).toEqual([]);
 });
+
+// Regression guard for issue #670: Song Library filters must actually
+// filter the displayed song list (difficulty + key combined).
+test('combined difficulty + key filter filters results (issue #670)', () => {
+  localStorage.clear();
+  render(<SongLibrary />);
+  // Select Intermediate difficulty AND key G: should show Thinking Out Loud
+  // (Intermediate, key G) but not House of Gold (Intermediate, key G? actually
+  // House of Gold is key G too). Let's use Beginner + key C:
+  // Somewhere Over the Rainbow is Beginner, key C. Let It Be is Beginner, key C.
+  const difficultySelect = screen.getByLabelText(/Filter by difficulty/);
+  fireEvent.change(difficultySelect, { target: { value: 'Beginner' } });
+  expect(screen.getByText('Somewhere Over the Rainbow')).toBeTruthy();
+  expect(screen.getByText('You Are My Sunshine')).toBeTruthy();
+  expect(screen.getByText('Let It Be')).toBeTruthy();
+  expect(screen.queryByText('House of Gold')).toBeNull();
+
+  // Now also filter by key C: still shows Beginner songs in key C
+  const keySelect = screen.getByLabelText(/Filter by key/);
+  fireEvent.change(keySelect, { target: { value: 'C' } });
+  expect(screen.getByText('Somewhere Over the Rainbow')).toBeTruthy();
+  expect(screen.getByText('Let It Be')).toBeTruthy();
+  // You Are My Sunshine is key C too, beginner
+  expect(screen.getByText('You Are My Sunshine')).toBeTruthy();
+  // Sweet Caroline is key G, should be filtered out
+  expect(screen.queryByText('Sweet Caroline')).toBeNull();
+});
