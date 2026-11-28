@@ -455,7 +455,18 @@ function PracticeMode({ initialSongId, onSongChange, onDone }) {
     // AudioContext should be initialized by initAudioContext() before first playNote call
     if (!audioCtxRef.current) {
       // Fallback: create if somehow not initialized (shouldn't happen)
-      audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      try {
+        audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      } catch (err) {
+        // AudioContext creation failed — skip playback gracefully instead of
+        // crashing the app (issue #672).
+        console.warn(
+          'Failed to create AudioContext for chord playback: ' +
+            (err && err.message ? err.message : err)
+        );
+        setAudioReady(false);
+        return;
+      }
     }
     // Guard: never schedule audio into a suspended context (issue #155).
     // Notes scheduled into a suspended AudioContext produce no audio silently.
