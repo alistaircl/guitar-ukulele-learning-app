@@ -100,7 +100,7 @@ function SongLibrary({ instrument = 'ukulele', onStartPractice }) {
           <select
             value={difficultyFilter}
             onChange={(e) => setDifficultyFilter(e.target.value)}
-            className="search-input"
+            className="filter-select"
             style={{ maxWidth: '150px' }}
             aria-label="Filter by difficulty"
           >
@@ -111,7 +111,7 @@ function SongLibrary({ instrument = 'ukulele', onStartPractice }) {
           <select
             value={keyFilter}
             onChange={(e) => setKeyFilter(e.target.value)}
-            className="search-input"
+            className="filter-select"
             style={{ maxWidth: '120px' }}
             aria-label="Filter by key"
           >

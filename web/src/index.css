@@ -558,6 +558,25 @@ body {
   border-color: var(--accent-primary);
 }
 
+/* Filter selects in Song Library: visually distinct from text inputs so
+   users can tell they are dropdowns, not buttons (issue #674). */
+.filter-select {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--bg-tertiary);
+  border-radius: var(--border-radius);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 1rem;
+  max-width: 150px;
+  cursor: pointer;
+  appearance: auto;
+}
+
+.filter-select:focus {
+  outline: 2px solid var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
 .search-icon {
   color: var(--text-secondary);
   font-size: 1.2rem;
