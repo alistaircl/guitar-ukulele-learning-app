@@ -584,7 +584,7 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
       <div className="tuning-selector">
         {TUNINGS_BY_INSTRUMENT[activeInstrument].map(key => (
           <div key={key} className="tuning-option">
-            <button type="button" className={`tuning-btn ${tuning === key ? 'active' : ''}`} onClick={() => setTuning(key)} aria-pressed={tuning === key}>
+            <button type="button" className={`tuning-btn ${tuning === key ? 'active' : ''}`} onClick={() => setTuning(key)} aria-pressed={tuning === key} aria-label={`${TUNINGS[key].name} tuning${tuning === key ? ', selected' : ''}`}>
               {TUNINGS[key].name}
             </button>
             {tuning === key && (
