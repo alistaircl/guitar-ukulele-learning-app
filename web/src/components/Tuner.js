@@ -428,6 +428,10 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
   };
 
   const detectPitch = () => {
+    // Guard: if the AudioContext was torn down (e.g. user switched tabs while
+    // the tuner was initializing), bail out instead of crashing on a null ref
+    // (issue #672).
+    if (!audioCtxRef.current || !analyserRef.current) return;
     const buffer = new Float32Array(analyserRef.current.fftSize);
     analyserRef.current.getFloatTimeDomainData(buffer);
     const freq = autoCorrelate(buffer, audioCtxRef.current.sampleRate);

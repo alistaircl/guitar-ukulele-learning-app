@@ -39,7 +39,15 @@ function isBarreVoicing(frets, fingers) {
 function playChordNotes(freqs, onError) {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   if (!AudioContext || !freqs || freqs.length === 0) return;
-  const ctx = new AudioContext();
+  let ctx;
+  try {
+    ctx = new AudioContext();
+  } catch (err) {
+    // AudioContext creation failed (e.g. blocked by browser policy or
+    // exhausted context limit). Surface via onError instead of crashing.
+    onError?.(err);
+    return;
+  }
   const play = () => {
     const now = ctx.currentTime;
     freqs.forEach((freq) => {
