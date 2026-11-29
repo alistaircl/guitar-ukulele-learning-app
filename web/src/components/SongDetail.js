@@ -6,13 +6,17 @@ import { PRACTICE_SONGS } from './PracticeMode';
 import ChordDiagram from './ChordDiagram';
 import { getChordByInstrument } from '../data/chords';
 
-function SongDetail({ songId, onBack, onStartPractice, instrument = 'ukulele' }) {
+function SongDetail({ songId, onBack, onStartPractice, instrument = 'ukulele', onInstrumentSwitch }) {
   // Find the song by ID
   const song = PRACTICE_SONGS.find(s => s.id === songId);
 
   if (!song) {
     return <div>Song not found</div>;
   }
+
+  // The instrument whose library was searched, used to surface a helpful
+  // fallback message and optional cross-instrument quick switch (issue #655).
+  const otherInstrument = instrument === 'ukulele' ? 'guitar' : 'ukulele';
 
   // Resolve each chord name used in the song to its frets/fingers data.
   // Songs store chord names (e.g. 'Am', 'F#'); the chord library's
@@ -121,9 +125,28 @@ function SongDetail({ songId, onBack, onStartPractice, instrument = 'ukulele' })
                       textAlign: 'center',
                       padding: '0 0.25rem',
                     }}
-                    aria-label={`${name} chord diagram not available in library`}
+                    aria-label={`${name} chord diagram not available in ${instrument} library`}
                   >
-                    Diagram not in library
+                    Diagram not in {instrument} library
+                    {getChordByInstrument(name, otherInstrument) && onInstrumentSwitch && (
+                      <button
+                        type="button"
+                        onClick={() => onInstrumentSwitch(otherInstrument)}
+                        aria-label={`Switch to ${otherInstrument} for ${name} diagram`}
+                        style={{
+                          marginTop: '0.25rem',
+                          fontSize: '0.65rem',
+                          padding: '0.15rem 0.5rem',
+                          background: 'var(--accent-primary)',
+                          color: 'white',
+                          border: 'none',
+                          borderRadius: '4px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Switch to {otherInstrument}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
