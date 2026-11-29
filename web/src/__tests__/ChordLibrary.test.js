@@ -162,3 +162,20 @@ test('clicking a chord card shows its variations (issue #598)', () => {
   // The C chord ships with a 'C (barre)' variation
   expect(screen.getAllByText(/barre/i).length).toBeGreaterThan(0);
 });
+
+// Regression guard for issue #675: Chord Library chords are clickable
+// for detailed view (click and keyboard Enter both open ChordPage).
+test('chord cards are clickable for detailed view (issue #675)', () => {
+  render(<ChordLibrary />);
+
+  // Click interaction opens chord detail view
+  fireEvent.click(screen.getByText('C').closest('[role="button"]'));
+  expect(screen.getByText('▶ Play chord')).toBeTruthy();
+  expect(screen.getByText('Primary')).toBeTruthy();
+
+  // Go back and test keyboard Enter
+  fireEvent.click(screen.getByText('Back to Chord Library').closest('button'));
+  const chordCard = screen.getByText('G').closest('[role="button"]');
+  fireEvent.keyDown(chordCard, { key: 'Enter' });
+  expect(screen.getByText('▶ Play chord')).toBeTruthy();
+});
