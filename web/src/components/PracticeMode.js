@@ -399,6 +399,11 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
   };
 
   const audioCtxRef = useRef(null);
+  // Serializes AudioContext initialization so concurrent callers (rapid
+  // Play/Start clicks) share one in-flight init instead of racing on the
+  // shared context — one call must not close() and null the ref while
+  // another is mid-init (issue #691).
+  const initPromiseRef = useRef(null);
   const timerRef = useRef(null);
   const countdownRef = useRef(null);
   const rAFRef = useRef(null);
@@ -441,7 +446,10 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
       if (timerRef.current) clearInterval(timerRef.current);
       if (countdownRef.current) clearTimeout(countdownRef.current);
       if (rAFRef.current) cancelAnimationFrame(rAFRef.current);
-      if (audioCtxRef.current) audioCtxRef.current.close();
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close();
+        audioCtxRef.current = null;
+      }
     };
   }, []);
 
@@ -537,59 +545,78 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
   // flip audioReady=false so the UI can surface a banner + Enable Audio button
   // tied to a fresh user gesture (issue #155).
   const initAudioContext = async () => {
-    if (!audioCtxRef.current) {
-      try {
-        audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
-      } catch (err) {
-        console.warn(
-          'Failed to create AudioContext: ' + (err && err.message ? err.message : err) + '. ' +
-          'Cause: the Web Audio API may be unsupported or blocked in this browser. ' +
-          'The practice timer will continue, but chord sounds are unavailable. This is ' +
-          'an expected fallback in restricted environments, not an app bug (issue #207).'
-        );
-        setAudioReady(false);
-        return;
-      }
+    // Serialize concurrent AudioContext initializations: rapid Play/Start
+    // clicks (or Start's fire-and-forget init racing with playChord's awaited
+    // init) must not close() and null the shared ref while another call is
+    // mid-init — that throws and crashes the whole app via the error boundary
+    // (issue #691).
+    if (initPromiseRef.current) {
+      return initPromiseRef.current;
     }
-    // Browsers start AudioContext in 'suspended' state - must resume on user gesture
-    if (audioCtxRef.current.state === 'suspended') {
+    const runInit = async () => {
       try {
-        await audioCtxRef.current.resume();
-      } catch (resumeErr) {
-        console.warn(
-          'Failed to resume AudioContext: ' + (resumeErr && resumeErr.message ? resumeErr.message : resumeErr) + '. ' +
-          'Cause: browser autoplay policy requires a user gesture (tap/click) to start audio; ' +
-          'resume() is rejected outside a user gesture. This is an expected browser security ' +
-          'limitation, not an app bug — engage with the page (tap "Enable Audio") to start audio (issue #206).'
-        );
-        // Close the AudioContext so we don't leak it when init fails (issue #578)
-        if (audioCtxRef.current) {
-          audioCtxRef.current.close();
-          audioCtxRef.current = null;
+        if (!audioCtxRef.current) {
+          try {
+            audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+          } catch (err) {
+            console.warn(
+              'Failed to create AudioContext: ' + (err && err.message ? err.message : err) + '. ' +
+              'Cause: the Web Audio API may be unsupported or blocked in this browser. ' +
+              'The practice timer will continue, but chord sounds are unavailable. This is ' +
+              'an expected fallback in restricted environments, not an app bug (issue #207).'
+            );
+            setAudioReady(false);
+            return;
+          }
         }
-        setAudioReady(false);
-        return;
+        // Browsers start AudioContext in 'suspended' state - must resume on user gesture
+        if (audioCtxRef.current.state === 'suspended') {
+          try {
+            await audioCtxRef.current.resume();
+          } catch (resumeErr) {
+            console.warn(
+              'Failed to resume AudioContext: ' + (resumeErr && resumeErr.message ? resumeErr.message : resumeErr) + '. ' +
+              'Cause: browser autoplay policy requires a user gesture (tap/click) to start audio; ' +
+              'resume() is rejected outside a user gesture. This is an expected browser security ' +
+              'limitation, not an app bug — engage with the page (tap "Enable Audio") to start audio (issue #206).'
+            );
+            // Close the AudioContext so we don't leak it when init fails (issue #578)
+            if (audioCtxRef.current) {
+              audioCtxRef.current.close();
+              audioCtxRef.current = null;
+            }
+            setAudioReady(false);
+            return;
+          }
+        }
+        // Verify the context is actually running before declaring audio ready.
+        // resume() can resolve without flipping state to 'running' on some browsers.
+        if (audioCtxRef.current.state === 'running') {
+          setAudioReady(true);
+        } else {
+          console.warn(
+            'AudioContext state is ' + audioCtxRef.current.state + ' after resume() (expected running). ' +
+            'Cause: browser autoplay policy requires a user gesture to start audio, and some browsers ' +
+            'resolve resume() without flipping state to running. This is an expected browser security ' +
+            'limitation, not an app bug — the user must interact with the page (tap Enable Audio) to ' +
+            'start audio.'
+          );
+          // Close the AudioContext since it never reached 'running' (issue #578)
+          if (audioCtxRef.current) {
+            audioCtxRef.current.close();
+            audioCtxRef.current = null;
+          }
+          setAudioReady(false);
+        }
+      } finally {
+        if (initPromiseRef.current === runInit) {
+          initPromiseRef.current = null;
+        }
       }
-    }
-    // Verify the context is actually running before declaring audio ready.
-    // resume() can resolve without flipping state to 'running' on some browsers.
-    if (audioCtxRef.current.state === 'running') {
-      setAudioReady(true);
-    } else {
-      console.warn(
-        'AudioContext state is ' + audioCtxRef.current.state + ' after resume() (expected running). ' +
-        'Cause: browser autoplay policy requires a user gesture to start audio, and some browsers ' +
-        'resolve resume() without flipping state to running. This is an expected browser security ' +
-        'limitation, not an app bug — the user must interact with the page (tap Enable Audio) to ' +
-        'start audio.'
-      );
-      // Close the AudioContext since it never reached 'running' (issue #578)
-      if (audioCtxRef.current) {
-        audioCtxRef.current.close();
-        audioCtxRef.current = null;
-      }
-      setAudioReady(false);
-    }
+    };
+    const init = runInit();
+    initPromiseRef.current = init;
+    return init;
   };
 
   const startAutoplay = () => {
@@ -768,6 +795,11 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
     setIsPlayingSound(true);
     try {
       await playChord(current.chord);
+    } catch (err) {
+      // Never let a chord-playback failure take down the whole app
+      // (issue #691): surface it as a toast and keep the session alive.
+      console.warn('Chord playback failed:', err && err.message ? err.message : err);
+      addToast('Chord sound unavailable — audio may be blocked by this browser.');
     } finally {
       // Keep the playing indicator visible for the duration of the tone
       setTimeout(() => setIsPlayingSound(false), 500);
