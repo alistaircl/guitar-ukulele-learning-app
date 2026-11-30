@@ -186,3 +186,113 @@ test('song selector dropdown changes the displayed song (issue #671)', () => {
     screen.getAllByText("When your legs don't work like they used to before").length
   ).toBeGreaterThanOrEqual(1);
 });
+
+// Regression guard for issue #691: when AudioContext.resume() is rejected
+// (strict autoplay policy), clicking Play repeatedly must not crash the app.
+// Initialization is serialized so one call cannot close()/null the shared
+// context ref while another is mid-init — that would throw and surface as an
+// unhandled rejection that flips the global error boundary ("Something went
+// wrong", replacing the entire app UI including the bottom navigation).
+test('repeated Play clicks with a rejecting AudioContext do not crash (issue #691)', async () => {
+  const OriginalAudioContext = global.AudioContext;
+  global.AudioContext = class {
+    constructor() {
+      this.state = 'suspended';
+      this.destination = {};
+    }
+    resume() {
+      return Promise.reject(new Error('NotAllowedError: autoplay policy'));
+    }
+    createOscillator() {
+      return {
+        connect: () => {},
+        type: '',
+        frequency: { value: 0 },
+        start: () => {},
+        stop: () => {},
+      };
+    }
+    createGain() {
+      return {
+        connect: () => {},
+        gain: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
+      };
+    }
+    close() {
+      return Promise.resolve();
+    }
+  };
+
+  try {
+    const { getByLabelText } = render(<PracticeMode />);
+    // Label toggles between 'Play chord sound' / 'Stop playing chord sound'
+    // while playback is active, so match both states with one regex.
+    const play = getByLabelText(/chord sound/);
+
+    fireEvent.click(play);
+    fireEvent.click(play);
+    fireEvent.click(play);
+
+    // Session stays alive: Play button still present, audio-unavailable banner shows
+    expect(getByLabelText(/chord sound/)).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('[role="alert"]')).toBeTruthy(), { timeout: 1000 });
+  } finally {
+    global.AudioContext = OriginalAudioContext;
+  }
+});
+
+// Regression guard for issue #691: concurrent Play clicks (init in flight) must
+// share a single AudioContext initialization instead of racing on the shared
+// context ref.
+test('concurrent Play clicks share one AudioContext initialization (issue #691)', () => {
+  const OriginalAudioContext = global.AudioContext;
+  let createCount = 0;
+  let resumeCount = 0;
+  global.AudioContext = class {
+    constructor() {
+      createCount += 1;
+      this.state = 'suspended';
+      this.destination = {};
+    }
+    resume() {
+      resumeCount += 1;
+      // Resolve after a delay so synchronous clicks all land while init is in
+      // flight — without serialization each click would call resume() again.
+      return new Promise(resolve => setTimeout(resolve, 30));
+    }
+    createOscillator() {
+      return {
+        connect: () => {},
+        type: '',
+        frequency: { value: 0 },
+        start: () => {},
+        stop: () => {},
+      };
+    }
+    createGain() {
+      return {
+        connect: () => {},
+        gain: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
+      };
+    }
+    close() {
+      return Promise.resolve();
+    }
+  };
+
+  try {
+    const { getByLabelText } = render(<PracticeMode />);
+    const play = getByLabelText(/chord sound/);
+
+    fireEvent.click(play);
+    fireEvent.click(play);
+    fireEvent.click(play);
+
+    // Serialized: one context created, resume() invoked once
+    expect(createCount).toBe(1);
+    expect(resumeCount).toBe(1);
+    expect(getByLabelText(/chord sound/)).toBeTruthy();
+  } finally {
+    global.AudioContext = OriginalAudioContext;
+  }
+});
