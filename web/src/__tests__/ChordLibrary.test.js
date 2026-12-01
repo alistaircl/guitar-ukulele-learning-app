@@ -179,3 +179,22 @@ test('chord cards are clickable for detailed view (issue #675)', () => {
   fireEvent.keyDown(chordCard, { key: 'Enter' });
   expect(screen.getByText('▶ Play chord')).toBeTruthy();
 });
+
+// Regression guard for issue #692: searching by a chord root/name (e.g. 'G',
+// 'Am') filters the chord grid to matching chords instead of showing all 40.
+test('chord library search filters by chord name (issue #692)', () => {
+  render(<ChordLibrary />);
+  const input = screen.getByPlaceholderText(/Search.*chords/);
+
+  // Search for 'G' — only the G chord should remain
+  fireEvent.change(input, { target: { value: 'G' } });
+  expect(screen.getByText('G')).toBeTruthy();
+  expect(screen.queryByText('C')).toBeNull();
+  expect(screen.queryByText('Am')).toBeNull();
+
+  // Search for 'Am' — only Am should remain
+  fireEvent.change(input, { target: { value: 'Am' } });
+  expect(screen.getByText('Am')).toBeTruthy();
+  expect(screen.queryByText('G')).toBeNull();
+  expect(screen.queryByText('C')).toBeNull();
+});
