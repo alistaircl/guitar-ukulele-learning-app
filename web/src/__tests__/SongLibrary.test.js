@@ -90,3 +90,22 @@ test('combined difficulty + key filter filters results (issue #670)', () => {
   // Sweet Caroline is key G, should be filtered out
   expect(screen.queryByText('Sweet Caroline')).toBeNull();
 });
+
+// Regression guard for issue #693: searching by title or artist filters the
+// song grid to matching songs instead of showing all songs.
+test('song library search filters results (issue #693)', () => {
+  render(<SongLibrary />);
+  const input = screen.getByPlaceholderText(/Search by title or artist/);
+
+  // Search for 'Happy' — no song title or artist contains it, so filtering
+  // must empty the grid rather than leaving all 10 songs visible.
+  fireEvent.change(input, { target: { value: 'Happy' } });
+  expect(screen.queryByText('Somewhere Over the Rainbow')).toBeNull();
+  expect(screen.queryByText('House of Gold')).toBeNull();
+  expect(screen.getByText('No songs found matching your search and filters.')).toBeTruthy();
+
+  // Search for 'Rainbow' — only Somewhere Over the Rainbow remains
+  fireEvent.change(input, { target: { value: 'Rainbow' } });
+  expect(screen.getByText('Somewhere Over the Rainbow')).toBeTruthy();
+  expect(screen.queryByText('You Are My Sunshine')).toBeNull();
+});
