@@ -24,6 +24,23 @@ test('switching tabs resets to library view instead of showing a detail view (is
   expect(screen.getAllByText('Somewhere Over the Rainbow').length).toBeGreaterThan(0);
 });
 
+// Regression guard for issue #694: the bottom navigation bar must remain
+// visible on the Practice page so users can reach Tuner, Chord Library and
+// Songs without using the browser back button or URL manipulation.
+test('bottom navigation remains visible on the Practice page (issue #694)', () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'Navigate to Practice' }));
+  // Practice view is active
+  expect(screen.getByRole('button', { name: 'Navigate to Practice' }).getAttribute('aria-current')).toBe('page');
+  // Bottom nav is still rendered and contains all four tabs
+  const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+  expect(nav).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Navigate to Tuner' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Navigate to Chord Library' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Navigate to Songs' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Navigate to Practice' })).toBeTruthy();
+});
+
 // Regression guard for issue #597: the document title must not contain the
 // incorrect horse emoji; it should match the Open Graph title exactly.
 // The title is defined in public/index.html, so assert against that source.
