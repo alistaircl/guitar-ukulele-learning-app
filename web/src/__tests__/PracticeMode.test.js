@@ -1,4 +1,4 @@
-import { render, fireEvent, waitFor, screen } from '@testing-library/react';
+import { render, fireEvent, waitFor, screen, act } from '@testing-library/react';
 import PracticeMode from '../components/PracticeMode';
 
 // Mock AudioContext so chord playback does not throw in jsdom, which has no
@@ -185,4 +185,52 @@ test('song selector dropdown changes the displayed song (issue #671)', () => {
   expect(
     screen.getAllByText("When your legs don't work like they used to before").length
   ).toBeGreaterThanOrEqual(1);
+});
+
+// Regression guard for issue #691: playing a chord sound when the AudioContext
+// is closed (createOscillator/start/stop throw InvalidStateError) must not
+// crash the app. Audio failures must be degraded gracefully so the practice
+// timer keeps running and the React ErrorBoundary is not triggered.
+test('playing a chord on a closed AudioContext does not crash the app (issue #691)', async () => {
+  const OriginalAudioContext = global.AudioContext;
+  // Simulate a closed/torn-down AudioContext: Web Audio calls throw
+  // InvalidStateError synchronously, exactly as reported in issue #691.
+  global.AudioContext = class {
+    constructor() {
+      this.state = 'running';
+      this.destination = {};
+    }
+    resume() {
+      return Promise.resolve();
+    }
+    createOscillator() {
+      const err = Object.assign(
+        new Error('The AudioContext has been closed'),
+        { name: 'InvalidStateError' }
+      );
+      throw err;
+    }
+    createGain() {
+      return {
+        connect: () => {},
+        gain: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
+      };
+    }
+    close() {
+      return Promise.resolve();
+    }
+  };
+  try {
+    const { getByLabelText, queryByText } = render(<PracticeMode />);
+    // Click "Play chord sound" -> handlePlaySound -> playChord -> playNote.
+    // With the bug, createOscillator() throws InvalidStateError uncaught and
+    // React's ErrorBoundary replaces the whole app.
+    fireEvent.click(getByLabelText('Play chord sound'));
+    // Flush the async audio chain so any synchronous throw surfaces.
+    await act(async () => {});
+    // App must still be in the practice session (not replaced by error boundary).
+    expect(queryByText('▶ Start')).toBeTruthy();
+  } finally {
+    global.AudioContext = OriginalAudioContext;
+  }
 });

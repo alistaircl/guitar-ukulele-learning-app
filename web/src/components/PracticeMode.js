@@ -483,16 +483,36 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
       setAudioReady(false);
       return;
     }
-    const osc = audioCtxRef.current.createOscillator();
-    const gain = audioCtxRef.current.createGain();
-    osc.connect(gain);
-    gain.connect(audioCtxRef.current.destination);
-    osc.type = 'triangle';
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0.25, audioCtxRef.current.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, audioCtxRef.current.currentTime + 0.4);
-    osc.start();
-    osc.stop(audioCtxRef.current.currentTime + 0.4);
+    // Guard: Web Audio API calls throw InvalidStateError if the AudioContext
+    // is closed (e.g. torn down by a concurrent initAudioContext() under rapid
+    // clicks, or by browser autoplay policy). Wrap them so a single audio
+    // failure cannot crash the whole app through the ErrorBoundary (issue #691).
+    try {
+      const osc = audioCtxRef.current.createOscillator();
+      const gain = audioCtxRef.current.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtxRef.current.destination);
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.25, audioCtxRef.current.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtxRef.current.currentTime + 0.4);
+      osc.start();
+      osc.stop(audioCtxRef.current.currentTime + 0.4);
+    } catch (err) {
+      const isInvalidState = err && err.name === 'InvalidStateError';
+      // A closed context must not be reused: drop the reference so the next
+      // playNote() call creates a fresh AudioContext instead of re-throwing.
+      if (isInvalidState && audioCtxRef.current) {
+        try { audioCtxRef.current.close(); } catch {} // best-effort; may already be closed
+        audioCtxRef.current = null;
+      }
+      console.warn(
+        'Chord playback failed: ' + (err && err.message ? err.message : err) +
+        '. The practice timer continues without chord sound.'
+      );
+      setAudioReady(false);
+      return;
+    }
   }, []);
 
   const playChord = useCallback(async (chord) => {
