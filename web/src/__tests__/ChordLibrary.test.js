@@ -179,3 +179,20 @@ test('chord cards are clickable for detailed view (issue #675)', () => {
   fireEvent.keyDown(chordCard, { key: 'Enter' });
   expect(screen.getByText('▶ Play chord')).toBeTruthy();
 });
+
+// Regression guard for issue #708: chord cards must show the fret position and
+// finger/variation counts separated by delimiters (e.g. 'C • 3rd fret • 1
+// finger • 3 variations'), not jumbled concatenated text.
+test('chord cards show fret position with delimiters (issue #708)', () => {
+  localStorage.clear();
+  render(<ChordLibrary />);
+  // Default instrument is ukulele; C ukulele is [0,0,0,3] -> '3rd fret'.
+  const cCard = screen.getByText('C').closest('[role="button"]');
+  expect(cCard).not.toBeNull();
+  // Fret position is shown (not omitted) and details parts are separated by
+  // the ' • ' delimiter instead of being jumbled into one string.
+  expect(cCard.textContent).toMatch(/fret/);
+  expect(cCard.textContent).toContain(' • ');
+  // Chord name remains readable and separate from the details.
+  expect(screen.getByText('C')).toBeTruthy();
+});

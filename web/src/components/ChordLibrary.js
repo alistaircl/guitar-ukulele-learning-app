@@ -159,6 +159,12 @@ function ChordPage({ chord, onGoBack }) {
   );
 }
 
+function ordinal(n) {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
 function ChordCard({ chord, selected, onClick }) {
   // Count distinct fingers actually used (not fretted strings), so barre
   // shapes where one finger presses multiple strings aren't overstated.
@@ -176,6 +182,14 @@ function ChordCard({ chord, selected, onClick }) {
              (v.fingers || []).every((f, i) => f === chord.fingers[i]))
   );
   const variationCount = distinctVariations.length > 0 ? distinctVariations.length + 1 : 0;
+  // Fret position shown on the card so the shape is playable at a glance
+  // (open-position voicings start at the nut, per user preference).
+  const positiveFrets = chord.frets.filter(f => f > 0);
+  const fretLabel = positiveFrets.length === 0
+    ? 'Open'
+    : positiveFrets.length === 1
+      ? `${ordinal(positiveFrets[0])} fret`
+      : [...new Set(positiveFrets)].sort((a, b) => a - b).map(ordinal).join(', ') + ' frets';
   return (
     <div
       className={`chord-card ${selected ? 'selected' : ''}`}
@@ -188,16 +202,17 @@ function ChordCard({ chord, selected, onClick }) {
     >
       <div className="chord-name">{chord.name}</div>
       <ChordDiagram frets={chord.frets} fingers={chord.fingers} size={100} className="chord-diagram" />
-      <div className="chord-fingers">
-        {fingerCount > 0
-          ? `${fingerCount} finger${fingerCount > 1 ? 's' : ''}`
-          : 'Open chord'}
+      <div className="chord-details" style={{ display: 'flex', alignItems: 'center', gap: '0.15rem', fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
+        <span>{fretLabel}</span>
+        <span style={{ opacity: 0.6 }}> • </span>
+        <span>{fingerCount > 0 ? `${fingerCount} finger${fingerCount !== 1 ? 's' : ''}` : 'Open chord'}</span>
+        {variationCount > 0 && (
+          <>
+            <span style={{ opacity: 0.6 }}> • </span>
+            <span>{variationCount} variation{variationCount > 1 ? 's' : ''} available</span>
+          </>
+        )}
       </div>
-      {variationCount > 0 && (
-        <div className="variations-badge">
-          {variationCount} variation{variationCount > 1 ? 's' : ''} available
-        </div>
-      )}
     </div>
   );
 }
