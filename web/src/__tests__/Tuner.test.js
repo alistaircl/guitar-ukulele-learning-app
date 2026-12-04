@@ -116,3 +116,23 @@ test('Start button activates the tuner (issue #599)', async () => {
     navigator.mediaDevices = originalMediaDevices;
   }
 });
+
+// Regression guard for issues #704 and #705: clicking the instrument toggle in
+// the Tuner switches from Ukulele to Guitar tunings. Guitar tunings (e.g.
+// Standard EADGBE) must become available once toggled.
+test('instrument toggle switches Tuner from Ukulele to Guitar tunings (issues #704, #705)', () => {
+  render(<Tuner />);
+  // Default: ukulele tunings only.
+  expect(screen.getByText('Standard (GCEA)')).toBeTruthy();
+  expect(screen.queryByText('Standard (EADGBE)')).toBeNull();
+
+  const toggle = screen.getByLabelText(/Current instrument: ukulele/);
+  fireEvent.click(toggle);
+
+  // Button now reflects Guitar.
+  expect(screen.getByText('Guitar')).toBeTruthy();
+  expect(screen.queryByText('Ukulele')).toBeNull();
+  // Guitar tunings are now available.
+  expect(screen.getByText('Standard (EADGBE)')).toBeTruthy();
+  expect(screen.getByText('Drop D (DADGBE)')).toBeTruthy();
+});
