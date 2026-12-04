@@ -186,3 +186,19 @@ test('song selector dropdown changes the displayed song (issue #671)', () => {
     screen.getAllByText("When your legs don't work like they used to before").length
   ).toBeGreaterThanOrEqual(1);
 });
+
+// Regression guard for issue #707: Reset All Progress must reset the correct
+// count (✓ totalCorrect) to 0, not just the streak and position.
+test('Reset All Progress resets the correct count to 0 (issue #707)', () => {
+  localStorage.clear();
+  const { getByLabelText, getByText } = render(<PracticeMode />);
+  // Mark a line correct -> totalCorrect becomes 1.
+  fireEvent.click(getByLabelText('Mark as correct'));
+  expect(getByText('✓ 1')).toBeTruthy();
+  // Open the reset confirmation and confirm it.
+  fireEvent.click(getByText('Reset All Progress'));
+  fireEvent.click(getByText('Confirm Reset'));
+  // Correct count and streak must both be back to 0.
+  expect(getByText('✓ 0')).toBeTruthy();
+  expect(getByText('🔥 0')).toBeTruthy();
+});
