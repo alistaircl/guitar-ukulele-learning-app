@@ -179,3 +179,27 @@ test('chord cards are clickable for detailed view (issue #675)', () => {
   fireEvent.keyDown(chordCard, { key: 'Enter' });
   expect(screen.getByText('▶ Play chord')).toBeTruthy();
 });
+
+// Regression guard for issues #703 and #705: clicking the instrument toggle in
+// the Chord Library switches from Ukulele to Guitar chords. The toggle must be
+// functional (not a dead button) and the grid must re-render with 6-string
+// guitar diagrams instead of 4-string ukulele diagrams.
+test('instrument toggle switches Chord Library from Ukulele to Guitar chords (issues #703, #705)', () => {
+  localStorage.clear();
+  render(<ChordLibrary />);
+  // Default instrument is ukulele.
+  expect(screen.getByText('Ukulele')).toBeTruthy();
+  expect(screen.queryByText('Guitar')).toBeNull();
+  // Ukulele diagrams name the ukulele strings (G, C, E, A), never 'high E'.
+  expect(screen.queryAllByRole('img', { name: /high E/ })).toHaveLength(0);
+
+  const toggle = screen.getByLabelText(/Current instrument: ukulele/);
+  fireEvent.click(toggle);
+
+  // Button now reflects Guitar.
+  expect(screen.getByText('Guitar')).toBeTruthy();
+  expect(screen.queryByText('Ukulele')).toBeNull();
+  // Guitar diagrams name 'high E' (and 'low E'), confirming 6-string guitar
+  // chords are now rendered instead of ukulele chords.
+  expect(screen.getAllByRole('img', { name: /high E/ }).length).toBeGreaterThan(0);
+});
