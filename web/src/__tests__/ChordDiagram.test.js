@@ -70,3 +70,22 @@ test('does not render barre line when only one string is fretted with a finger',
   );
   expect(barreLines).toHaveLength(0);
 });
+
+// Regression guard for issue #717: chord diagram SVGs must expose accessibility
+// semantics so screen readers can interpret them. The SVG carries role="img"
+// and an aria-label, and must also include a <title> (concise chord name) and
+// a <desc> (detailed fingering description).
+test('renders title and desc elements for chord diagram accessibility (issue #717)', () => {
+  render(<ChordDiagram frets={[0, 0, 0, 3]} fingers={[0, 0, 0, 3]} size={100} />);
+
+  const svg = screen.getByRole('img');
+  expect(svg.getAttribute('role')).toBe('img');
+  expect(svg.getAttribute('aria-label')).toBeTruthy();
+
+  const title = svg.querySelector('title');
+  const desc = svg.querySelector('desc');
+  expect(title).not.toBeNull();
+  expect(desc).not.toBeNull();
+  expect(title.textContent).toBeTruthy();
+  expect(desc.textContent).toBeTruthy();
+});

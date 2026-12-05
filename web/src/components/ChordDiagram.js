@@ -254,6 +254,8 @@ function ChordDiagram({ frets, fingers = [], size = 100, className, instrument =
       role="img"
       aria-label={ariaLabel || generateAriaLabel()}
     >
+      <title>{ariaLabel || generateAriaLabel()}</title>
+      <desc>{generateAriaLabel()}</desc>
       {renderTopMarkers()}
       {renderStartFretMarker()}
       {renderNut()}
