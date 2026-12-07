@@ -186,3 +186,14 @@ test('song selector dropdown changes the displayed song (issue #671)', () => {
     screen.getAllByText("When your legs don't work like they used to before").length
   ).toBeGreaterThanOrEqual(1);
 });
+
+// Regression guard for issue #727: Practice Mode has an instrument toggle
+// button so users can switch guitar/ukulele without leaving the tab.
+test('instrument toggle requests guitar/ukulele switch (issue #727)', () => {
+  const setInstrument = jest.fn();
+  const { getByRole } = render(<PracticeMode instrument="ukulele" setInstrument={setInstrument} />);
+  const toggle = getByRole('button', { name: /Current instrument: ukulele/ });
+  expect(toggle).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(setInstrument).toHaveBeenCalledWith('guitar');
+});
