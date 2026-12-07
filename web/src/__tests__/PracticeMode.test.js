@@ -107,9 +107,11 @@ test('Start begins the countdown even when AudioContext.resume() never resolves 
 test('Start button initiates a practice session', async () => {
   const { getByText, queryByText } = render(<PracticeMode />);
   fireEvent.click(getByText('▶ Start'));
-  await waitFor(() => expect(getByText('3')).toBeDefined(), { timeout: 5000 });
-  // Start button gives way to playback controls once the countdown is underway
-  expect(queryByText('▶ Start')).toBeNull();
+  // Countdown begins: Start button gives way to playback controls once the
+  // countdown is underway. Key off Start disappearing rather than bare '3'
+  // text, since the chord diagram now also renders while not playing
+  // (issue #728) and its finger dots emit digits too.
+  await waitFor(() => expect(queryByText('▶ Start')).toBeNull(), { timeout: 5000 });
 });
 
 // Regression guard for issue #536: Reset requires explicit confirmation
@@ -158,9 +160,10 @@ test('Next button advances to next line without resetting the session (issue #51
 test('Start button starts the practice session (issue #600)', async () => {
   const { getByText, queryByText } = render(<PracticeMode />);
   fireEvent.click(getByText('▶ Start'));
-  await waitFor(() => expect(getByText('3')).toBeDefined(), { timeout: 5000 });
-  // Countdown runs -> Start button gives way to playback controls
-  expect(queryByText('▶ Start')).toBeNull();
+  // Countdown begins -> Start gives way to playback controls. Key off Start
+  // disappearing rather than bare '3' text, since finger numbers in the chord
+  // diagram (now rendered while not playing, issue #728) also emit digits.
+  await waitFor(() => expect(queryByText('▶ Start')).toBeNull(), { timeout: 5000 });
   // Playback begins: current chord diagram is rendered
   await waitFor(() => expect(screen.queryByRole('img', { name: /Chord diagram for/ })).toBeTruthy(), { timeout: 8000 });
 });

@@ -1096,7 +1096,7 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
               }}>
                 {current.chord}
               </span>
-              {isPlaying && chordData && (
+              {chordData && (
                 <div style={{ marginTop: '0.5rem', display: 'flex', justifyContent: 'center' }}>
                   <ChordDiagram
                     frets={chordData.frets}
