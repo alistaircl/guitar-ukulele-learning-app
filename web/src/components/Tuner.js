@@ -49,6 +49,22 @@ const NOTE_FREQ_MAP = {
   'Db6': 1108.73, 'Eb6': 1244.51, 'Gb6': 1479.98, 'Ab6': 1661.22, 'Bb6': 1864.66,
 };
 
+// Close an AudioContext only if it hasn't already been closed. Calling
+// close() on a context in the 'closed' state throws InvalidStateError,
+// which can surface as an unhandled error and crash the page through the
+// ErrorBoundary (issue #746). Wrapping in try/catch makes the helper safe
+// under any browser autoplay / context-lifecycle policy.
+function safeClose(audioCtx) {
+  if (!audioCtx) return;
+  try {
+    if (audioCtx.state !== 'closed') {
+      audioCtx.close();
+    }
+  } catch (err) {
+    // Context already closed or otherwise unusable — nothing to do.
+  }
+}
+
 function getNearestNote(freq) {
   let nearest = '?';
   let minDiff = Infinity;
@@ -208,7 +224,7 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
           // Clean up partial resources before surfacing the failure
           stream.getTracks().forEach(t => t.stop());
           // Close the AudioContext so we don't leak it when init fails (issue #577)
-          audioCtx.close();
+          safeClose(audioCtx);
           audioCtx = null;
           throw new Error('Audio could not be initialized. Tap Start again to retry.');
         }
@@ -238,20 +254,23 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
       // Close a locally-created AudioContext that wasn't yet stored in the ref
       // (initialization failed partway through) to avoid leaking it (issue #577).
       if (audioCtx && audioCtxRef.current !== audioCtx) {
-        audioCtx.close();
+        safeClose(audioCtx);
         audioCtx = null;
       }
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         setError('Microphone access denied. Enable microphone permissions in your browser settings, then click Retry below.');
         setMicPermissionDenied(true);
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        setError('No microphone found. Please connect a microphone, then click Retry below.');
+        setMicPermissionDenied(true);
+      } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+        setError('Microphone is in use by another app or is not responding. Please close other apps, then click Retry below.');
+        setMicPermissionDenied(true);
       } else if (err.name === 'NotSupportedError') {
         setError('Browser does not support microphone access. Please try a modern browser with microphone support.');
-      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
-        setError('No microphone found. Please connect a microphone and try again.');
-      } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
-        setError('Microphone is in use by another app or is not responding. Please close other apps and try again.');
       } else {
-        setError(`Microphone error: ${err.message || 'Unknown error'}. Please check your mic and try again.`);
+        setError(`Microphone error: ${err.message || 'Unknown error'}. Please check your mic and click Retry below.`);
+        setMicPermissionDenied(true);
       }
     } finally {
       // Always clear the starting flag, whether the flow succeeded or failed,
@@ -272,7 +291,7 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
       streamRef.current = null;
     }
     if (audioCtxRef.current) {
-      audioCtxRef.current.close();
+      safeClose(audioCtxRef.current);
       audioCtxRef.current = null;
     }
     setIsListening(false);
@@ -295,7 +314,12 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
     // conditions when the user clicks multiple tones in rapid succession.
     let audioCtx = referenceCtxRef.current;
     if (!audioCtx) {
-      audioCtx = new AudioContext();
+      try {
+        audioCtx = new AudioContext();
+      } catch (err) {
+        setReferenceToneError('Unable to create audio context. Reference tones are unavailable.');
+        return;
+      }
       referenceCtxRef.current = audioCtx;
     }
 
@@ -435,9 +459,10 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
 
   const detectPitch = () => {
     // Guard: if the AudioContext was torn down (e.g. user switched tabs while
-    // the tuner was initializing), bail out instead of crashing on a null ref
-    // (issue #672).
-    if (!audioCtxRef.current || !analyserRef.current) return;
+    // the tuner was initializing), or the browser has already closed the
+    // context, bail out instead of crashing on a closed ref
+    // (issue #672, #746).
+    if (!audioCtxRef.current || !analyserRef.current || audioCtxRef.current.state === 'closed') return;
     const buffer = new Float32Array(analyserRef.current.fftSize);
     analyserRef.current.getFloatTimeDomainData(buffer);
     const freq = autoCorrelate(buffer, audioCtxRef.current.sampleRate);
@@ -452,10 +477,8 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
     return () => {
       stopTuner();
       // Close the reference-tone AudioContext on unmount (issue #658)
-      if (referenceCtxRef.current) {
-        referenceCtxRef.current.close();
-        referenceCtxRef.current = null;
-      }
+      safeClose(referenceCtxRef.current);
+      referenceCtxRef.current = null;
     };
   }, []);
 

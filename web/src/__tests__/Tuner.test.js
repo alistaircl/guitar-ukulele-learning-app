@@ -33,6 +33,34 @@ test('shows an error message when microphone permission is denied (issue #486)',
   }
 });
 
+// Regression guard for issue #729: a 'No microphone found' (NotFoundError)
+// error shows a 'Retry microphone access' button so users can retry after
+// connecting a microphone.
+test('shows a retry button when no microphone is found (issue #729)', async () => {
+  const originalAudioContext = window.AudioContext;
+  const originalMediaDevices = navigator.mediaDevices;
+  window.AudioContext = class {
+    constructor() { this.state = 'running'; }
+  };
+  navigator.mediaDevices = {
+    getUserMedia: jest.fn(() => {
+      const err = new Error('No microphone found');
+      err.name = 'NotFoundError';
+      return Promise.reject(err);
+    }),
+  };
+  try {
+    render(<Tuner />);
+    fireEvent.click(screen.getByText('Start'));
+    await act(async () => {});
+    expect(screen.getByText(/No microphone found/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Retry microphone access/i })).toBeTruthy();
+  } finally {
+    window.AudioContext = originalAudioContext;
+    navigator.mediaDevices = originalMediaDevices;
+  }
+});
+
 // Regression guard for issue #538: starting the tuner shows a loading state
 // (and disables Start) while microphone permission and the audio context are
 // being initialized, instead of leaving the user with no feedback.
@@ -92,9 +120,7 @@ test('Start button activates the tuner (issue #599)', async () => {
   let resolveStream;
   window.AudioContext = class {
     constructor() { this.state = 'running'; }
-    createAnalyser() {
-      return { fftSize: 0, getFloatTimeDomainData: () => {}, connect: () => {} };
-    }
+    createAnalyser() { return { fftSize: 0, getFloatTimeDomainData: () => {}, connect: () => {} }; }
     createMediaStreamSource() { return { connect: () => {} }; }
     close() { return Promise.resolve(); }
   };
@@ -112,6 +138,48 @@ test('Start button activates the tuner (issue #599)', async () => {
     await waitFor(() => expect(getByText(/Listening/i)).toBeTruthy(), { timeout: 5000 });
     expect(getByRole('button', { name: /Stop/ })).toBeTruthy();
   } finally {
+    window.AudioContext = originalAudioContext;
+    navigator.mediaDevices = originalMediaDevices;
+  }
+});
+
+// Regression guard for issue #746: stopping the tuner (and re-starting /
+// stopping again) must not throw "Cannot close a closed AudioContext".
+// close() is guarded against an already-closed context so the ErrorBoundary
+// is never triggered by AudioContext teardown.
+test('stopping and re-starting the tuner does not throw (issue #746)', async () => {
+  const originalAudioContext = window.AudioContext;
+  const originalMediaDevices = navigator.mediaDevices;
+  let resolveStream;
+  window.AudioContext = class {
+    constructor() { this.state = 'running'; }
+    createAnalyser() { return { fftSize: 0, getFloatTimeDomainData: () => {}, connect: () => {} }; }
+    createMediaStreamSource() { return { connect: () => {} }; }
+    close() { return Promise.resolve(); }
+  };
+  navigator.mediaDevices = {
+    getUserMedia: jest.fn(() => new Promise((resolve) => { resolveStream = resolve; })),
+  };
+  const errors = [];
+  const originalError = console.error;
+  console.error = (...args) => { errors.push(args); };
+  try {
+    const { getByText } = render(<Tuner />);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      fireEvent.click(getByText('Start'));
+      resolveStream({ getTracks: () => [] });
+      await waitFor(() => expect(getByText(/Listening/i)).toBeTruthy(), { timeout: 5000 });
+      fireEvent.click(getByText('Stop'));
+      await act(async () => {});
+      expect(getByText('Press Start to begin')).toBeTruthy();
+    }
+    // No React/AudioContext teardown errors may have been logged.
+    const teardownErrors = errors.filter(([msg]) =>
+      typeof msg === 'string' && (msg.includes('closed') || msg.includes('InvalidStateError'))
+    );
+    expect(teardownErrors).toEqual([]);
+  } finally {
+    console.error = originalError;
     window.AudioContext = originalAudioContext;
     navigator.mediaDevices = originalMediaDevices;
   }
