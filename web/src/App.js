@@ -16,7 +16,17 @@ const TABS = [
 
 function App() {
   const { add: addToast } = useToast();
-  const [activeTab, setActiveTab] = useState('tuner');
+  // Persist the active tab so the page survives a refresh and, critically,
+  // so ErrorBoundary 'Try Again' recovery re-renders the page that crashed
+  // instead of always defaulting back to the Tuner (issue #747).
+  const ACTIVE_TAB_KEY = 'guitar-ukulele-active-tab';
+  const [activeTab, setActiveTab] = useState(() => {
+    const { value: saved, error } = safeStorageGet(ACTIVE_TAB_KEY);
+    if (error) {
+      addToast(`Unable to read your saved active tab: ${error.message}`);
+    }
+    return TABS.some(tab => tab.id === saved) ? saved : 'tuner';
+  });
   const [practiceSongId, setPracticeSongId] = useState(null);
   // Shared instrument preference (ukulele | guitar), persisted so chord
   // diagrams in the song detail view match the user's chosen instrument
@@ -36,6 +46,14 @@ function App() {
       addToast(`Unable to save your instrument preference: ${result.error.message}`);
     }
   }, [instrument, addToast]);
+  // Persist the active tab whenever it changes so ErrorBoundary recovery and
+  // page refreshes restore the page the user was on (issue #747).
+  useEffect(() => {
+    const result = safeStorageSet(ACTIVE_TAB_KEY, activeTab);
+    if (!result.success) {
+      addToast(`Unable to save your active tab: ${result.error.message}`);
+    }
+  }, [activeTab, addToast]);
 
   const handleStartPractice = (song) => {
     setPracticeSongId(song.id);
