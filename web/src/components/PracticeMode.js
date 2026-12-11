@@ -817,6 +817,29 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
     // correctly during this session.
     setStreak(0);
     setTotalCorrect(0);
+
+    // Fully reset the active practice session so "Reset All Progress" returns
+    // to the initial (song-selection) state instead of leaving playback
+    // mid-song with a stale chord position and a running timer (issue #753).
+    if (rAFRef.current) {
+      cancelAnimationFrame(rAFRef.current);
+      rAFRef.current = null;
+    }
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (countdownRef.current) {
+      clearTimeout(countdownRef.current);
+      countdownRef.current = null;
+    }
+    playbackStartTimeRef.current = null;
+    cumulativeDurationsRef.current = [];
+    setIsPlaying(false);
+    setIsPausedWithRef(false);
+    setCurrentIndexWithRef(0);
+    setCountdown(null);
+
     setFeedback(
       storageReset
         ? { type: 'info', message: '🔄 Progress reset for all songs' }
@@ -960,6 +983,32 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
           <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {selectedSong.bpm} BPM • {selectedSong.artist}
           </span>
+          <button
+            type="button"
+            onClick={(e) => { e.preventDefault(); setInstrumentProp?.(instrument === 'ukulele' ? 'guitar' : 'ukulele'); }}
+            className="control-btn"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.5rem 1rem',
+              background: 'var(--bg-panel)',
+              border: '2px solid var(--accent-primary)',
+              borderRadius: '8px',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: '0.9rem',
+              fontWeight: '600',
+              marginLeft: '0.5rem'
+            }}
+            aria-label={`Current instrument: ${instrument}. Click to switch to ${instrument === 'ukulele' ? 'guitar' : 'ukulele'}`}>
+            {instrument === 'ukulele' ? (
+              <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎵</span>
+            ) : (
+              <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎸</span>
+            )}
+            {instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}<span style={{ fontSize: '0.8rem', opacity: 0.7, marginLeft: '0.25rem' }}> • current</span>
+          </button>
         </div>
         <div>
           {!isPlaying && countdown === null && (
@@ -1096,7 +1145,7 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
               }}>
                 {current.chord}
               </span>
-              {isPlaying && chordData && (
+              {chordData && (
                 <div style={{ marginTop: '0.5rem', display: 'flex', justifyContent: 'center' }}>
                   <ChordDiagram
                     frets={chordData.frets}
