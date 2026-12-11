@@ -817,6 +817,29 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
     // correctly during this session.
     setStreak(0);
     setTotalCorrect(0);
+
+    // Fully reset the active practice session so "Reset All Progress" returns
+    // to the initial (song-selection) state instead of leaving playback
+    // mid-song with a stale chord position and a running timer (issue #753).
+    if (rAFRef.current) {
+      cancelAnimationFrame(rAFRef.current);
+      rAFRef.current = null;
+    }
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (countdownRef.current) {
+      clearTimeout(countdownRef.current);
+      countdownRef.current = null;
+    }
+    playbackStartTimeRef.current = null;
+    cumulativeDurationsRef.current = [];
+    setIsPlaying(false);
+    setIsPausedWithRef(false);
+    setCurrentIndexWithRef(0);
+    setCountdown(null);
+
     setFeedback(
       storageReset
         ? { type: 'info', message: '🔄 Progress reset for all songs' }
