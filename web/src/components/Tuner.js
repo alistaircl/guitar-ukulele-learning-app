@@ -553,7 +553,7 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
           ) : (
             <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎸</span>
           )}
-          {activeInstrument === 'ukulele' ? 'Ukulele' : 'Guitar'}<span style={{ fontSize: '0.8rem', opacity: 0.7, marginLeft: '0.25rem' }}> • current</span>
+          {activeInstrument === 'ukulele' ? 'Ukulele' : 'Guitar'}
         </button>
       </div>
       {/* Start/Stop button — placed prominently below the header so it is
