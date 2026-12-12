@@ -81,9 +81,42 @@ function SongLibrary({ instrument = 'ukulele', onStartPractice, onInstrumentSwit
     setViewMode('grid');
   };
 
+  const toggleInstrument = () => {
+    const next = instrument === 'ukulele' ? 'guitar' : 'ukulele';
+    onInstrumentSwitch?.(next);
+  };
+
   return (
     <div className="section">
-      <h2 className="section-title">Song Library</h2>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+        <h2 className="section-title" style={{ margin: 0 }}>Song Library</h2>
+        <button
+          type="button"
+          onClick={toggleInstrument}
+          className="control-btn"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            padding: '0.5rem 1rem',
+            background: 'var(--bg-panel)',
+            border: '2px solid var(--accent-primary)',
+            borderRadius: '8px',
+            color: 'var(--text-primary)',
+            cursor: 'pointer',
+            fontSize: '0.9rem',
+            fontWeight: '600'
+          }}
+          aria-label={`Current instrument: ${instrument}. Click to switch to ${instrument === 'ukulele' ? 'guitar' : 'ukulele'} songs`}
+        >
+          {instrument === 'ukulele' ? (
+            <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎵</span>
+          ) : (
+            <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎸</span>
+          )}
+          {instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}
+        </button>
+      </div>
       
       {/* Search and Filter Bar (hidden while a song detail is open - issue #315) */}
       {viewMode === 'grid' && (
