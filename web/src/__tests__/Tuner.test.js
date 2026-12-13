@@ -144,3 +144,13 @@ test('Start button activates the tuner (issue #599)', async () => {
     navigator.mediaDevices = originalMediaDevices;
   }
 });
+
+// Regression guard for issue #761: the instrument selector button must not
+// show the redundant '• current' suffix — just the instrument name/icon.
+test('instrument selector button does not show the redundant "• current" suffix (issue #761)', () => {
+  render(<Tuner instrument="ukulele" setInstrument={() => {}} />);
+  const btn = screen.getByRole('button', { name: /Current instrument: ukulele/ });
+  expect(btn).toBeTruthy();
+  expect(btn.textContent).toContain('Ukulele');
+  expect(btn.textContent).not.toContain('• current');
+});

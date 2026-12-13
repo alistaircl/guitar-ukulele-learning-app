@@ -984,7 +984,7 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
             ) : (
               <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎸</span>
             )}
-            {instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}<span style={{ fontSize: '0.8rem', opacity: 0.7, marginLeft: '0.25rem' }}> • current</span>
+            {instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}
           </button>
         </div>
         <div>
