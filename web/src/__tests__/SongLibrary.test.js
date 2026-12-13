@@ -90,3 +90,15 @@ test('combined difficulty + key filter filters results (issue #670)', () => {
   // Sweet Caroline is key G, should be filtered out
   expect(screen.queryByText('Sweet Caroline')).toBeNull();
 });
+
+// Regression guard for issue #760: the Song Library renders an instrument
+// selector so users can switch guitar/ukulele without leaving the Songs tab.
+test('Song Library renders an instrument selector (issue #760)', () => {
+  const onInstrumentSwitch = jest.fn();
+  render(<SongLibrary instrument="ukulele" onInstrumentSwitch={onInstrumentSwitch} />);
+  const btn = screen.getByRole('button', { name: /Current instrument: ukulele/ });
+  expect(btn).toBeTruthy();
+  expect(btn.textContent).toContain('Ukulele');
+  fireEvent.click(btn);
+  expect(onInstrumentSwitch).toHaveBeenCalledWith('guitar');
+});
