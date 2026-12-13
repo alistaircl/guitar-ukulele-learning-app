@@ -200,3 +200,19 @@ test('instrument toggle requests guitar/ukulele switch (issue #727)', () => {
   fireEvent.click(toggle);
   expect(setInstrument).toHaveBeenCalledWith('guitar');
 });
+
+// Regression guard for issue #771: the Practice page renders a tempo/BPM
+// control so users can adjust practice speed instead of seeing a static BPM.
+test('Practice Mode renders a tempo/BPM control (issue #771)', () => {
+  const { getByLabelText, getByText } = render(<PracticeMode />);
+  expect(getByLabelText(/Tempo in beats per minute/)).toBeTruthy();
+  // Default song is Somewhere Over the Rainbow (BPM 66)
+  expect(getByText(/66 BPM/)).toBeTruthy();
+});
+
+// Regression guard for issue #771: the Practice page renders a metronome
+// toggle so users can hear a click while practicing.
+test('Practice Mode renders a metronome toggle (issue #771)', () => {
+  const { getByRole } = render(<PracticeMode />);
+  expect(getByRole('button', { name: /Turn metronome/ })).toBeTruthy();
+});

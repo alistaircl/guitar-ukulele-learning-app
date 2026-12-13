@@ -378,6 +378,10 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
   const [beatPulse, setBeatPulse] = useState(false);
   const [audioReady, setAudioReady] = useState(true); // optimistic; flips to false when AudioContext can't reach 'running'
   const [isPlayingSound, setIsPlayingSound] = useState(false);
+  // Effective playback tempo, defaulting to the song's BPM but adjustable by
+  // the user (issue #771). Resets to the song's BPM whenever the song changes.
+  const [tempoBpm, setTempoBpm] = useState(selectedSong.bpm);
+  const [metronomeOn, setMetronomeOn] = useState(false);
   const { add: addToast } = useToast();
 
   // Ref mirrors of state that the rAF playback loop reads directly. Using refs
@@ -407,6 +411,50 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
   const playbackStartTimeRef = useRef(null);
   const cumulativeDurationsRef = useRef([]); // Cache of cumulative line durations
   const pausedElapsedRef = useRef(null); // Track elapsed time during pause (replaces window._pausedPlaybackElapsed)
+  const metronomeRef = useRef(null); // setInterval for metronome clicks
+  const beatCounterRef = useRef(0); // 0-3, 0 = downbeat of the measure
+
+  // Play a single metronome click if the AudioContext is running. The
+  // downbeat (start of each 4-beat measure) is a higher pitch so the user
+  // can hear the measure boundary (issue #771). Clicks are a nicety: failures
+  // are logged and never break playback.
+  const playMetronomeClick = useCallback((isDownbeat) => {
+    if (!audioCtxRef.current || audioCtxRef.current.state !== 'running') return;
+    try {
+      const now = audioCtxRef.current.currentTime;
+      const osc = audioCtxRef.current.createOscillator();
+      const gain = audioCtxRef.current.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtxRef.current.destination);
+      osc.type = 'sine';
+      osc.frequency.value = isDownbeat ? 880 : 659;
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    } catch (err) {
+      console.warn('Metronome click failed:', err);
+    }
+  }, []);
+
+  const stopMetronome = useCallback(() => {
+    if (metronomeRef.current) {
+      clearInterval(metronomeRef.current);
+      metronomeRef.current = null;
+    }
+    beatCounterRef.current = 0;
+  }, []);
+
+  const startMetronome = useCallback(() => {
+    if (!metronomeOn) return;
+    stopMetronome();
+    const intervalMs = 60000 / tempoBpm;
+    beatCounterRef.current = 0;
+    metronomeRef.current = setInterval(() => {
+      playMetronomeClick(beatCounterRef.current === 0);
+      beatCounterRef.current = (beatCounterRef.current + 1) % 4;
+    }, intervalMs);
+  }, [metronomeOn, tempoBpm, playMetronomeClick, stopMetronome]);
 
   const resetSong = useCallback(() => {
     setIsPlaying(false);
@@ -422,7 +470,8 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
     }
     if (timerRef.current) clearInterval(timerRef.current);
     if (countdownRef.current) clearTimeout(countdownRef.current);
-  }, []);
+    stopMetronome();
+  }, [stopMetronome]);
 
   // If initialSongId changes (user picks a new song from SongLibrary), switch to it
   useEffect(() => {
@@ -434,6 +483,21 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
       }
     }
   }, [initialSongId, resetSong]);
+
+  // Reset the effective tempo to the song's BPM whenever the song changes
+  // (issue #771), so a user-adjusted tempo doesn't carry over to a new song.
+  useEffect(() => {
+    setTempoBpm(selectedSong.bpm);
+  }, [selectedSong.id, selectedSong.bpm]);
+
+  // Restart the metronome when the tempo or the metronome toggle changes
+  // while a session is playing, so clicks stay in sync (issue #771).
+  useEffect(() => {
+    stopMetronome();
+    if (isPlaying && metronomeOn) {
+      startMetronome();
+    }
+  }, [isPlaying, metronomeOn, tempoBpm, stopMetronome, startMetronome]);
 
   // Cleanup timers on unmount
   useEffect(() => {
@@ -633,14 +697,14 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
       const durations = [];
       let cumulative = 0;
       // Inline duration calculation to avoid dependency on unstable lineDuration function
-      const barDur = (60 / selectedSong.bpm) * 4000;
+      const barDur = (60 / tempoBpm) * 4000;
       for (const line of selectedSong.lyrics) {
         const lineDur = barDur * ((line.beats || 4) / 4);
         cumulative += lineDur;
         durations.push(cumulative);
       }
       return durations;
-    }, [selectedSong]);
+    }, [selectedSong, tempoBpm]);
   
     // rAF-based playback loop - self-correcting timing
     const playbackLoop = useCallback(() => {
@@ -712,6 +776,9 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
 
       // Start rAF loop
       rAFRef.current = requestAnimationFrame(playbackLoop);
+
+      // Start the metronome if enabled (issue #771)
+      startMetronome();
     };
   
     const pauseAutoplay = () => {
@@ -728,6 +795,7 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
         pausedElapsedRef.current = elapsed;
       }
       setIsPausedWithRef(true);
+      stopMetronome();
     };
 
     const resumeAutoplay = () => {
@@ -747,6 +815,8 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
       // Resume rAF loop — the loop reads isPausedRef.current (now false) so it
       // proceeds past the paused-guard on the first frame (#268).
       rAFRef.current = requestAnimationFrame(playbackLoop);
+      // Resume metronome clicks if enabled (issue #771)
+      startMetronome();
     };
 
     const stopAutoplay = () => {
@@ -761,6 +831,7 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
       playbackStartTimeRef.current = null;
       setIsPlaying(false);
       setIsPausedWithRef(false);
+      stopMetronome();
     };
 
   const handlePlaySound = async () => {
@@ -957,8 +1028,22 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
           >
             {PRACTICE_SONGS.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
           </select>
-          <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {selectedSong.bpm} BPM • {selectedSong.artist}
+          <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+            <label htmlFor="tempo-slider" style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>Tempo</label>
+            <input
+              id="tempo-slider"
+              type="range"
+              min="40"
+              max="240"
+              step="1"
+              value={tempoBpm}
+              onChange={(e) => setTempoBpm(Number(e.target.value))}
+              aria-label="Tempo in beats per minute"
+              style={{ width: '110px', cursor: 'pointer', padding: 0 }}
+            />
+            <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', minWidth: 0, whiteSpace: 'nowrap' }}>
+              {tempoBpm} BPM • {selectedSong.artist}
+            </span>
           </span>
           <button
             type="button"
@@ -988,6 +1073,25 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
           </button>
         </div>
         <div>
+          <button
+            type="button"
+            onClick={() => setMetronomeOn((prev) => !prev)}
+            className="control-btn"
+            aria-pressed={metronomeOn}
+            aria-label={metronomeOn ? 'Turn metronome off' : 'Turn metronome on'}
+            style={{
+              background: metronomeOn ? 'var(--accent-primary)' : 'var(--bg-panel)',
+              color: metronomeOn ? 'white' : 'var(--text-primary)',
+              border: '2px solid var(--accent-primary)',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontSize: '0.85rem',
+              padding: '0.4rem 0.9rem',
+              marginBottom: '0.25rem'
+            }}
+          >
+            {metronomeOn ? '🔇 Metronome On' : '🔊 Metronome Off'}
+          </button>
           {!isPlaying && countdown === null && (
             <button className="control-btn" type="button" onClick={(e) => { e.preventDefault(); startAutoplay(); }} style={{ background: 'var(--accent-primary)', color: 'white', fontSize: '1rem', padding: '0.6rem 1.5rem' }} aria-label="Start practice session">
               ▶ Start
