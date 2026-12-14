@@ -1186,6 +1186,9 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
                         {line.chord}
                       </span>
                     )}
+                    {line.chord && (
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', margin: '0 0.25rem' }}>{' | '}</span>
+                    )}
                     <span style={{
                       fontSize: isCurrent ? '1.3rem' : '1rem',
                       fontWeight: isCurrent ? '600' : '400',
