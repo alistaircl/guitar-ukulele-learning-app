@@ -59,6 +59,36 @@ function SongDetail({ songId, onBack, onStartPractice, instrument = 'ukulele', o
               🎯 Practice this song
             </button>
           )}
+          {onInstrumentSwitch && (
+            <button
+              type="button"
+              className="control-btn"
+              onClick={(e) => { e.preventDefault(); onInstrumentSwitch(instrument === 'ukulele' ? 'guitar' : 'ukulele'); }}
+              aria-label={instrument === 'ukulele' ? 'Current instrument: Ukulele. Click to switch to Guitar' : 'Current instrument: Guitar. Click to switch to Ukulele'}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                padding: '0.5rem 1rem',
+                background: 'var(--bg-panel)',
+                border: '2px solid var(--accent-primary)',
+                borderRadius: '8px',
+                color: 'var(--text-primary)',
+                cursor: 'pointer',
+                fontSize: '0.9rem',
+                fontWeight: '600',
+                marginLeft: '0.5rem'
+              }}
+            >
+              {instrument === 'ukulele' ? (
+                <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎵</span>
+              ) : (
+                <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎸</span>
+              )}
+              {instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}{' · '}
+              Switch to {instrument === 'ukulele' ? 'Guitar' : 'Ukulele'}
+            </button>
+          )}
         </div>
       </div>
       
