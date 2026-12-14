@@ -71,7 +71,11 @@ function SongDetail({ songId, onBack, onStartPractice, instrument = 'ukulele', o
           without having to flip to the Chord Library tab. */}
       {resolvedChords.length > 0 && (
         <div style={{ marginBottom: '1.5rem' }}>
-          <h3 style={{ marginTop: 0, marginBottom: '0.75rem' }}>Chords Used</h3>
+          <h3 style={{ marginTop: 0, marginBottom: '0.75rem' }}>Chords Used{' '}
+            <span style={{ fontWeight: '400', fontSize: '0.85rem', color: 'var(--text-secondary)', marginLeft: '0.35rem' }}>
+              for {instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}
+            </span>
+          </h3>
           <div
             style={{
               display: 'flex',
