@@ -960,6 +960,36 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
           <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {selectedSong.bpm} BPM • {selectedSong.artist}
           </span>
+          {setInstrumentProp && (
+            <button
+              type="button"
+              onClick={(e) => { e.preventDefault(); setInstrumentProp(instrument === 'ukulele' ? 'guitar' : 'ukulele'); }}
+              className="control-btn"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                padding: '0.5rem 1rem',
+                background: 'var(--bg-panel)',
+                border: '2px solid var(--accent-primary)',
+                borderRadius: '8px',
+                color: 'var(--text-primary)',
+                cursor: 'pointer',
+                fontSize: '0.9rem',
+                fontWeight: '600',
+                marginLeft: '0.5rem'
+              }}
+              aria-label={`Current instrument: ${instrument}. Click to switch to ${instrument === 'ukulele' ? 'guitar' : 'ukulele'}`}
+            >
+              {instrument === 'ukulele' ? (
+                <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎵</span>
+              ) : (
+                <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎸</span>
+              )}
+              {instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}{' · '}
+              Switch to {instrument === 'ukulele' ? 'Guitar' : 'Ukulele'}
+            </button>
+          )}
         </div>
         <div>
           {!isPlaying && countdown === null && (
