@@ -33,6 +33,34 @@ test('shows an error message when microphone permission is denied (issue #486)',
   }
 });
 
+// Regression guard for issue #729: a 'No microphone found' (NotFoundError)
+// error shows a 'Retry microphone access' button so users can retry after
+// connecting a microphone.
+test('shows a retry button when no microphone is found (issue #729)', async () => {
+  const originalAudioContext = window.AudioContext;
+  const originalMediaDevices = navigator.mediaDevices;
+  window.AudioContext = class {
+    constructor() { this.state = 'running'; }
+  };
+  navigator.mediaDevices = {
+    getUserMedia: jest.fn(() => {
+      const err = new Error('No microphone found');
+      err.name = 'NotFoundError';
+      return Promise.reject(err);
+    }),
+  };
+  try {
+    render(<Tuner />);
+    fireEvent.click(screen.getByText('Start'));
+    await act(async () => {});
+    expect(screen.getByText(/No microphone found/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Retry microphone access/i })).toBeTruthy();
+  } finally {
+    window.AudioContext = originalAudioContext;
+    navigator.mediaDevices = originalMediaDevices;
+  }
+});
+
 // Regression guard for issue #538: starting the tuner shows a loading state
 // (and disables Start) while microphone permission and the audio context are
 // being initialized, instead of leaving the user with no feedback.
@@ -115,4 +143,14 @@ test('Start button activates the tuner (issue #599)', async () => {
     window.AudioContext = originalAudioContext;
     navigator.mediaDevices = originalMediaDevices;
   }
+});
+
+// Regression guard for issue #761: the instrument selector button must not
+// show the redundant '• current' suffix — just the instrument name/icon.
+test('instrument selector button does not show the redundant "• current" suffix (issue #761)', () => {
+  render(<Tuner instrument="ukulele" setInstrument={() => {}} />);
+  const btn = screen.getByRole('button', { name: /Current instrument: ukulele/ });
+  expect(btn).toBeTruthy();
+  expect(btn.textContent).toContain('Ukulele');
+  expect(btn.textContent).not.toContain('• current');
 });

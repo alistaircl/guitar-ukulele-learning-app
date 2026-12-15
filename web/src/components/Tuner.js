@@ -244,14 +244,17 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         setError('Microphone access denied. Enable microphone permissions in your browser settings, then click Retry below.');
         setMicPermissionDenied(true);
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        setError('No microphone found. Please connect a microphone, then click Retry below.');
+        setMicPermissionDenied(true);
+      } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+        setError('Microphone is in use by another app or is not responding. Please close other apps, then click Retry below.');
+        setMicPermissionDenied(true);
       } else if (err.name === 'NotSupportedError') {
         setError('Browser does not support microphone access. Please try a modern browser with microphone support.');
-      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
-        setError('No microphone found. Please connect a microphone and try again.');
-      } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
-        setError('Microphone is in use by another app or is not responding. Please close other apps and try again.');
       } else {
-        setError(`Microphone error: ${err.message || 'Unknown error'}. Please check your mic and try again.`);
+        setError(`Microphone error: ${err.message || 'Unknown error'}. Please check your mic and click Retry below.`);
+        setMicPermissionDenied(true);
       }
     } finally {
       // Always clear the starting flag, whether the flow succeeded or failed,
@@ -550,7 +553,7 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
           ) : (
             <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎸</span>
           )}
-          {activeInstrument === 'ukulele' ? 'Ukulele' : 'Guitar'}<span style={{ fontSize: '0.8rem', opacity: 0.7, marginLeft: '0.25rem' }}> • current</span>
+          {activeInstrument === 'ukulele' ? 'Ukulele' : 'Guitar'}
         </button>
       </div>
       {/* Start/Stop button — placed prominently below the header so it is
