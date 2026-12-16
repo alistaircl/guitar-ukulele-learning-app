@@ -81,9 +81,46 @@ function SongLibrary({ instrument = 'ukulele', onStartPractice, onInstrumentSwit
     setViewMode('grid');
   };
 
+  const clearFilters = () => {
+    setSearchQuery('');
+    setDifficultyFilter('All');
+    setKeyFilter('All');
+  };
+
+  const toggleInstrument = () => {
+    onInstrumentSwitch?.(instrument === 'ukulele' ? 'guitar' : 'ukulele');
+  };
+
   return (
     <div className="section">
-      <h2 className="section-title">Song Library</h2>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+        <h2 className="section-title" style={{ margin: 0 }}>Song Library</h2>
+        <button
+          type="button"
+          onClick={(e) => { e.preventDefault(); toggleInstrument(); }}
+          className="control-btn"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            padding: '0.5rem 1rem',
+            background: 'var(--bg-panel)',
+            border: '2px solid var(--accent-primary)',
+            borderRadius: '8px',
+            color: 'var(--text-primary)',
+            cursor: 'pointer',
+            fontSize: '0.9rem',
+            fontWeight: '600'
+          }}
+          aria-label={`Current instrument: ${instrument}. Click to switch to ${instrument === 'ukulele' ? 'guitar' : 'ukulele'}`}>
+          {instrument === 'ukulele' ? (
+            <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎵</span>
+          ) : (
+            <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎸</span>
+          )}
+          {instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}
+        </button>
+      </div>
       
       {/* Search and Filter Bar (hidden while a song detail is open - issue #315) */}
       {viewMode === 'grid' && (
@@ -127,7 +164,16 @@ function SongLibrary({ instrument = 'ukulele', onStartPractice, onInstrumentSwit
         <div className="song-grid">
           {filteredSongs.length === 0 ? (
             <div className="no-results">
-              No songs found matching your search and filters.
+              <p>No songs match your filters.</p>
+              <p>Try broadening your difficulty or key filters.</p>
+              <button
+                type="button"
+                className="control-btn"
+                onClick={clearFilters}
+                style={{ marginTop: '0.5rem', padding: '0.4rem 0.9rem' }}
+              >
+                Clear filters
+              </button>
             </div>
           ) : (
             filteredSongs.map(song => (

@@ -91,7 +91,7 @@ function SongDetail({ songId, onBack, onStartPractice, instrument = 'ukulele', o
       </div>
       
       <div style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
-        {song.artist} • Key: {song.key} • {song.bpm} BPM
+        {song.artist} • Key: {song.key} • {song.bpm} BPM • {'Chords for ' + (instrument === 'ukulele' ? 'Ukulele' : 'Guitar')}
       </div>
 
       {/* Chord reference: diagrams for every chord used in the song (#183).
