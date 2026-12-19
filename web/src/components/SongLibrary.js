@@ -89,6 +89,34 @@ function SongLibrary({ instrument = 'ukulele', onStartPractice, onInstrumentSwit
       {viewMode === 'grid' && (
         <div className="search-bar" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
           <FaSearch className="search-icon" aria-hidden="true" />
+          {onInstrumentSwitch && (
+            <button
+              type="button"
+              onClick={() => onInstrumentSwitch(instrument === 'ukulele' ? 'guitar' : 'ukulele')}
+              className="control-btn"
+              aria-label={`Current instrument: ${instrument}. Click to switch to ${instrument === 'ukulele' ? 'guitar' : 'ukulele'}`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                padding: '0.5rem 1rem',
+                background: 'var(--bg-panel)',
+                border: '2px solid var(--accent-primary)',
+                borderRadius: '8px',
+                color: 'var(--text-primary)',
+                cursor: 'pointer',
+                fontSize: '0.9rem',
+                fontWeight: '600'
+              }}
+            >
+              {instrument === 'ukulele' ? (
+                <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎵</span>
+              ) : (
+                <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎸</span>
+              )}
+              {instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}
+            </button>
+          )}
           <input
             type="text"
             className="search-input"
