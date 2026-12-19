@@ -72,6 +72,9 @@ function SongDetail({ songId, onBack, onStartPractice, instrument = 'ukulele', o
       {resolvedChords.length > 0 && (
         <div style={{ marginBottom: '1.5rem' }}>
           <h3 style={{ marginTop: 0, marginBottom: '0.75rem' }}>Chords Used</h3>
+          <p style={{ margin: '0 0 0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            Chords shown for {instrument === 'guitar' ? 'Guitar' : 'Ukulele'}
+          </p>
           <div
             style={{
               display: 'flex',
