@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 // Import the song data with lyrics from PracticeMode
 import { PRACTICE_SONGS } from './PracticeMode';
 // Import chord diagram + lookup so the song detail view can render
@@ -10,13 +10,19 @@ function SongDetail({ songId, onBack, onStartPractice, instrument = 'ukulele', o
   // Find the song by ID
   const song = PRACTICE_SONGS.find(s => s.id === songId);
 
+  // The instrument whose library was searched, used to surface a helpful
+  // fallback message and optional cross-instrument quick switch (issue #655).
+  // Hooks must be declared before the early return below so they run in the
+  // same order on every render (react-hooks/rules-of-hooks).
+  const otherInstrument = instrument === 'ukulele' ? 'guitar' : 'ukulele';
+  // Tracks a single chord being previewed in the *other* instrument's library
+  // inline, so users can view that voicing without changing the global
+  // instrument setting for every tab (issue #816).
+  const [previewChord, setPreviewChord] = useState(null);
+
   if (!song) {
     return <div>Song not found</div>;
   }
-
-  // The instrument whose library was searched, used to surface a helpful
-  // fallback message and optional cross-instrument quick switch (issue #655).
-  const otherInstrument = instrument === 'ukulele' ? 'guitar' : 'ukulele';
 
   // Resolve each chord name used in the song to its frets/fingers data.
   // Songs store chord names (e.g. 'Am', 'F#'); the chord library's
@@ -128,11 +134,67 @@ function SongDetail({ songId, onBack, onStartPractice, instrument = 'ukulele', o
                     aria-label={`${name} chord diagram not available in ${instrument} library`}
                   >
                     Diagram not in {instrument} library
-                    {getChordByInstrument(name, otherInstrument) && onInstrumentSwitch && (
+                    {getChordByInstrument(name, otherInstrument) && (
+                      <>
+                        <p style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', margin: '0.25rem 0 0' }}>
+                          {otherInstrument} voicing available
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewChord(name)}
+                          aria-label={`Preview ${name} in ${otherInstrument} (this chord only)`}
+                          style={{
+                            marginTop: '0.25rem',
+                            fontSize: '0.65rem',
+                            padding: '0.15rem 0.5rem',
+                            background: 'var(--bg-tertiary)',
+                            color: 'var(--text-primary)',
+                            border: '1px solid var(--border)',
+                            borderRadius: '4px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Show {otherInstrument} voicing
+                        </button>
+                        {previewChord === name && (
+                          <div style={{ marginTop: '0.35rem' }}>
+                            <p style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginBottom: '0.2rem' }}>
+                              Previewing {otherInstrument} voicing — global instrument unchanged
+                            </p>
+                            <ChordDiagram
+                              frets={getChordByInstrument(name, otherInstrument).frets}
+                              fingers={getChordByInstrument(name, otherInstrument).fingers}
+                              size={72}
+                              className="chord-diagram"
+                              ariaLabel={`${name} ${otherInstrument} chord diagram`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setPreviewChord(null)}
+                              aria-label="Hide preview"
+                              style={{
+                                marginTop: '0.2rem',
+                                fontSize: '0.6rem',
+                                padding: '0.1rem 0.4rem',
+                                background: 'transparent',
+                                color: 'var(--text-secondary)',
+                                border: 'none',
+                                borderRadius: '4px',
+                                cursor: 'pointer',
+                                textDecoration: 'underline',
+                              }}
+                            >
+                              Hide
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {onInstrumentSwitch && (
                       <button
                         type="button"
                         onClick={() => onInstrumentSwitch(otherInstrument)}
-                        aria-label={`Switch to ${otherInstrument} for ${name} diagram`}
+                        aria-label={`Switch entire app to ${otherInstrument} for ${name} diagram`}
                         style={{
                           marginTop: '0.25rem',
                           fontSize: '0.65rem',
@@ -144,7 +206,7 @@ function SongDetail({ songId, onBack, onStartPractice, instrument = 'ukulele', o
                           cursor: 'pointer',
                         }}
                       >
-                        Switch to {otherInstrument}
+                        Switch app to {otherInstrument}
                       </button>
                     )}
                   </div>
