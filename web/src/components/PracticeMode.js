@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import ChordDiagram from './ChordDiagram';
-import { getChordByInstrument } from '../data/chords';
+import { getChordByInstrument, GUITAR_CHORDS } from '../data/chords';
 import { useToast } from './Toast';
 
 // Issue #161: Persist practice progress (streak, totalCorrect) per song in
@@ -80,6 +80,21 @@ const CHORD_FREQ = {
   'Gsus2': [392.0, 440.0, 587.33],
   'Gsus4': [392.0, 523.25, 587.33],
 };
+
+// Guitar chord frequencies (standard tuning E2 A2 D3 G3 B3 E4, 6 strings).
+// Computed from the GUITAR_CHORDS voicing data so every fretted/open string
+// maps to its real pitch; muted strings (-1) are omitted. This gives guitar
+// mode complete 6-string frequency data instead of reusing the ukulele table
+// (issue #813).
+const GUITAR_STRING_BASES = [82.41, 110.0, 146.83, 196.0, 246.94, 329.63];
+const fretToFreq = (base, fret) => base * Math.pow(2, fret / 12);
+export const GUITAR_CHORD_FREQ = GUITAR_CHORDS.reduce((table, chord) => {
+  const freqs = chord.frets
+    .map((fret, stringIdx) => (fret < 0 ? null : fretToFreq(GUITAR_STRING_BASES[stringIdx], fret)))
+    .filter((f) => f !== null);
+  table[chord.name] = freqs;
+  return table;
+}, {});
 
 const PRACTICE_SONGS = [
   { id: 1, title: 'Somewhere Over the Rainbow',
@@ -499,16 +514,19 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
     if (!chord) return;
     // Ensure AudioContext is initialized and resumed before playing
     await initAudioContext();
-    const chordKey = Object.keys(CHORD_FREQ).find(k => k.toLowerCase() === chord.toLowerCase());
+    // Pick the frequency table for the active instrument so guitar mode plays
+    // real 6-string guitar notes instead of ukulele frequencies (issue #813).
+    const freqTable = instrument === 'guitar' ? GUITAR_CHORD_FREQ : CHORD_FREQ;
+    const chordKey = Object.keys(freqTable).find(k => k.toLowerCase() === chord.toLowerCase());
     if (!chordKey) {
       // Never silently substitute a wrong note (issue #633). Surface the
       // problem to the user instead of defaulting to A4 (440 Hz).
-      console.warn(`PracticeMode: chord "${chord}" not found in CHORD_FREQ — not playing a substitute note`);
-      addToast(`Audio unavailable: chord "${chord}" has no frequency data.`);
+      console.warn(`PracticeMode: chord "${chord}" not found in frequency table for "${instrument}" — not playing a substitute note`);
+      addToast(`Audio unavailable: chord "${chord}" has no frequency data for ${instrument}.`);
       return;
     }
-    CHORD_FREQ[chordKey].forEach(freq => playNote(freq));
-  }, [playNote, addToast]);
+    freqTable[chordKey].forEach(freq => playNote(freq));
+  }, [playNote, addToast, instrument]);
 
   // Auto-scroll the active line into view
   const scrollToLine = useCallback((idx) => {
@@ -960,6 +978,32 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
           <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {selectedSong.bpm} BPM • {selectedSong.artist}
           </span>
+          <button
+            type="button"
+            onClick={(e) => { e.preventDefault(); setInstrumentProp?.(instrument === 'ukulele' ? 'guitar' : 'ukulele'); }}
+            className="control-btn"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.5rem 1rem',
+              background: 'var(--bg-panel)',
+              border: '2px solid var(--accent-primary)',
+              borderRadius: '8px',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: '0.9rem',
+              fontWeight: '600',
+              marginLeft: '0.5rem'
+            }}
+            aria-label={`Current instrument: ${instrument}. Click to switch to ${instrument === 'ukulele' ? 'guitar' : 'ukulele'}`}>
+            {instrument === 'ukulele' ? (
+              <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎵</span>
+            ) : (
+              <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎸</span>
+            )}
+            {instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}<span style={{ fontSize: '0.8rem', opacity: 0.7, marginLeft: '0.25rem' }}> • current</span>
+          </button>
         </div>
         <div>
           {!isPlaying && countdown === null && (
@@ -1096,7 +1140,7 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
               }}>
                 {current.chord}
               </span>
-              {isPlaying && chordData && (
+              {chordData && (
                 <div style={{ marginTop: '0.5rem', display: 'flex', justifyContent: 'center' }}>
                   <ChordDiagram
                     frets={chordData.frets}
