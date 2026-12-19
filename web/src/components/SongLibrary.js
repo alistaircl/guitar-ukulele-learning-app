@@ -81,6 +81,13 @@ function SongLibrary({ instrument = 'ukulele', onStartPractice, onInstrumentSwit
     setViewMode('grid');
   };
 
+  // Clear all search/filter selections and restore the full song list
+  const clearFilters = () => {
+    setSearchQuery('');
+    setDifficultyFilter('All');
+    setKeyFilter('All');
+  };
+
   return (
     <div className="section">
       <h2 className="section-title">Song Library</h2>
@@ -127,7 +134,33 @@ function SongLibrary({ instrument = 'ukulele', onStartPractice, onInstrumentSwit
         <div className="song-grid">
           {filteredSongs.length === 0 ? (
             <div className="no-results">
-              No songs found matching your search and filters.
+              <p>No songs match your filters.</p>
+              {searchQuery.trim() !== '' && (
+                <p>Try a different search term.</p>
+              )}
+              {(difficultyFilter !== 'All' || keyFilter !== 'All') && (
+                <>
+                  <p>Try broadening your difficulty or key filter.</p>
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="control-btn"
+                    aria-label="Clear all filters"
+                    style={{
+                      marginTop: '0.5rem',
+                      padding: '0.35rem 0.9rem',
+                      fontSize: '0.85rem',
+                      background: 'var(--bg-panel)',
+                      border: '1px solid var(--border)',
+                      borderRadius: '6px',
+                      color: 'var(--text-primary)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Clear all filters
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             filteredSongs.map(song => (
