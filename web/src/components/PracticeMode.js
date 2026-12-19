@@ -378,6 +378,9 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
   const [beatPulse, setBeatPulse] = useState(false);
   const [audioReady, setAudioReady] = useState(true); // optimistic; flips to false when AudioContext can't reach 'running'
   const [isPlayingSound, setIsPlayingSound] = useState(false);
+  // Tempo multiplier applied to song BPM (1.0 = notated speed). Lets users
+  // slow down or speed up practice playback (issue #771).
+  const [tempoMultiplier, setTempoMultiplier] = useState(1);
   const { add: addToast } = useToast();
 
   // Ref mirrors of state that the rAF playback loop reads directly. Using refs
@@ -633,15 +636,27 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
       const durations = [];
       let cumulative = 0;
       // Inline duration calculation to avoid dependency on unstable lineDuration function
-      const barDur = (60 / selectedSong.bpm) * 4000;
+      const barDur = ((60 / selectedSong.bpm) * 4000) / tempoMultiplier;
       for (const line of selectedSong.lyrics) {
         const lineDur = barDur * ((line.beats || 4) / 4);
         cumulative += lineDur;
         durations.push(cumulative);
       }
       return durations;
-    }, [selectedSong]);
-  
+      }, [selectedSong, tempoMultiplier]);
+
+      // Re-anchor the playback clock when tempo changes mid-session so the
+      // current position is preserved as a fraction of the song (issue #771).
+      useEffect(() => {
+      if (!playbackStartTimeRef.current || cumulativeDurationsRef.current.length === 0) return;
+      const elapsed = Date.now() - playbackStartTimeRef.current;
+      const total = cumulativeDurationsRef.current[cumulativeDurationsRef.current.length - 1];
+      const fraction = total > 0 ? Math.min(1, Math.max(0, elapsed / total)) : 0;
+      cumulativeDurationsRef.current = calculateCumulativeDurations();
+      const newTotal = cumulativeDurationsRef.current[cumulativeDurationsRef.current.length - 1];
+      playbackStartTimeRef.current = Date.now() - fraction * newTotal;
+      }, [tempoMultiplier, calculateCumulativeDurations]);
+
     // rAF-based playback loop - self-correcting timing
     const playbackLoop = useCallback(() => {
       if (!playbackStartTimeRef.current || isPausedRef.current) return;
@@ -958,8 +973,21 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
             {PRACTICE_SONGS.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
           </select>
           <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {selectedSong.bpm} BPM • {selectedSong.artist}
+            {Math.round(selectedSong.bpm * tempoMultiplier)} BPM • {selectedSong.artist}
           </span>
+          <label htmlFor="practice-tempo-slider" style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginRight: '0.25rem', whiteSpace: 'nowrap' }}>Tempo</label>
+          <input
+            id="practice-tempo-slider"
+            type="range"
+            min="50"
+            max="150"
+            step="5"
+            value={Math.round(tempoMultiplier * 100)}
+            onChange={(e) => setTempoMultiplier(Number(e.target.value) / 100)}
+            aria-label="Adjust playback tempo"
+            style={{ width: '90px', marginRight: '0.5rem', verticalAlign: 'middle' }}
+          />
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{Math.round(tempoMultiplier * 100)}%</span>
           <button
             type="button"
             onClick={(e) => { e.preventDefault(); setInstrumentProp?.(instrument === 'ukulele' ? 'guitar' : 'ukulele'); }}
