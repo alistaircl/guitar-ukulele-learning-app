@@ -824,10 +824,9 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
         keysToRemove.forEach(key => localStorage.removeItem(key));
       } catch (e) {
         // localStorage not available, disabled, or threw (e.g. private
-        // browsing, security exception). Don't silently swallow — surface it
-        // so the user knows their persisted streak may re-appear on reload.
-        // See issue #171: previous empty catch(e){} hid this from users.
-        console.error('Failed to clear practice progress from localStorage:', e?.message || e);
+        // browsing, security exception). Surface it to the user via the toast
+        // below instead of logging to console.error, which duplicates the
+        // user-facing message and is noisy in production (issue #815).
         storageReset = false;
       }
     }
