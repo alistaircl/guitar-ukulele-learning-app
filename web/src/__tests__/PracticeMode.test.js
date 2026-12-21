@@ -200,3 +200,59 @@ test('instrument toggle requests guitar/ukulele switch (issue #727)', () => {
   fireEvent.click(toggle);
   expect(setInstrument).toHaveBeenCalledWith('guitar');
 });
+
+// Regression guard for issue #827: the "Play chord sound" button indicates
+// when audio is unavailable (AudioContext blocked by autoplay policy) and
+// surfaces a toast instead of silently failing.
+test('Play chord sound button indicates audio is unavailable when AudioContext is blocked (issue #827)', async () => {
+  // AudioContext that resumes but never reaches 'running' — simulates a
+  // browser where autoplay policy blocks audio despite a user gesture.
+  const BlockedAudioContext = class {
+    constructor() {
+      this.state = 'suspended';
+      this.destination = {};
+    }
+    resume() {
+      return Promise.resolve();
+    }
+    createOscillator() {
+      return {
+        connect: () => {},
+        type: '',
+        frequency: { value: 0 },
+        start: () => {},
+        stop: () => {},
+      };
+    }
+    createGain() {
+      return {
+        connect: () => {},
+        gain: {
+          setValueAtTime: () => {},
+          exponentialRampToValueAtTime: () => {},
+        },
+      };
+    }
+    close() {
+      return Promise.resolve();
+    }
+  };
+  const OriginalAudioContext = global.AudioContext;
+  global.AudioContext = BlockedAudioContext;
+
+  try {
+    const { getByText } = render(<PracticeMode />);
+    fireEvent.click(getByText('▶ Start'));
+    // The audio-unavailable banner appears once initAudioContext determines
+    // audio cannot reach 'running' state.
+    await waitFor(() => expect(getByText(/Audio unavailable/i)).toBeTruthy(), {
+      timeout: 5000,
+    });
+    // The Play chord sound button should be disabled and indicate audio is blocked.
+    const playButton = getByText(/Audio blocked/i);
+    expect(playButton.disabled).toBe(true);
+    expect(playButton.getAttribute('aria-label')).toContain('unavailable');
+  } finally {
+    global.AudioContext = OriginalAudioContext;
+  }
+});

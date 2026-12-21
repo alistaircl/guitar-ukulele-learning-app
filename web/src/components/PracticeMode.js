@@ -765,6 +765,16 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
 
   const handlePlaySound = async () => {
     if (!current.chord) return;
+    // Audio is blocked by the browser autoplay policy — surface clear
+    // feedback instead of silently doing nothing (issue #827).
+    if (!audioReady) {
+      addToast(
+        'Chord playback is unavailable — audio is blocked by your browser\'s autoplay policy. Tap "Enable Audio" above, then try again.'
+      );
+      setIsPlayingSound(true);
+      setTimeout(() => setIsPlayingSound(false), 500);
+      return;
+    }
     setIsPlayingSound(true);
     try {
       await playChord(current.chord);
@@ -1365,14 +1375,21 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
           type="button"
           className="control-btn"
           onClick={handlePlaySound}
-          aria-label={isPlayingSound ? 'Stop playing chord sound' : 'Play chord sound'}
+          aria-label={
+            !audioReady
+              ? 'Chord sound unavailable — audio blocked by browser autoplay policy'
+              : isPlayingSound
+                ? 'Stop playing chord sound'
+                : 'Play chord sound'
+          }
           aria-pressed={isPlayingSound}
+          disabled={!audioReady}
           style={{
             background: isPlayingSound ? 'var(--accent-secondary)' : 'var(--accent-secondary)',
-            opacity: isPlayingSound ? 0.8 : 1
+            opacity: (!audioReady || isPlayingSound) ? 0.6 : 1
           }}
         >
-          {isPlayingSound ? '🔊 Playing…' : '🔊 Play'}
+          {!audioReady ? '🔊 Audio blocked' : isPlayingSound ? '🔊 Playing…' : '🔊 Play'}
         </button>
         <button type="button" className="control-btn" onClick={nextLine} aria-label="Next line" disabled={currentIndex === selectedSong.lyrics.length - 1}>
           Next →
