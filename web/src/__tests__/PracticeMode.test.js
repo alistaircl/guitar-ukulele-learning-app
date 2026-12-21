@@ -107,9 +107,11 @@ test('Start begins the countdown even when AudioContext.resume() never resolves 
 test('Start button initiates a practice session', async () => {
   const { getByText, queryByText } = render(<PracticeMode />);
   fireEvent.click(getByText('▶ Start'));
-  await waitFor(() => expect(getByText('3')).toBeDefined(), { timeout: 5000 });
-  // Start button gives way to playback controls once the countdown is underway
-  expect(queryByText('▶ Start')).toBeNull();
+  // Countdown begins: Start button gives way to playback controls once the
+  // countdown is underway. Key off Start disappearing rather than bare '3'
+  // text, since the chord diagram now also renders while not playing
+  // (issue #728) and its finger dots emit digits too.
+  await waitFor(() => expect(queryByText('▶ Start')).toBeNull(), { timeout: 5000 });
 });
 
 // Regression guard for issue #536: Reset requires explicit confirmation
@@ -158,9 +160,10 @@ test('Next button advances to next line without resetting the session (issue #51
 test('Start button starts the practice session (issue #600)', async () => {
   const { getByText, queryByText } = render(<PracticeMode />);
   fireEvent.click(getByText('▶ Start'));
-  await waitFor(() => expect(getByText('3')).toBeDefined(), { timeout: 5000 });
-  // Countdown runs -> Start button gives way to playback controls
-  expect(queryByText('▶ Start')).toBeNull();
+  // Countdown begins -> Start gives way to playback controls. Key off Start
+  // disappearing rather than bare '3' text, since finger numbers in the chord
+  // diagram (now rendered while not playing, issue #728) also emit digits.
+  await waitFor(() => expect(queryByText('▶ Start')).toBeNull(), { timeout: 5000 });
   // Playback begins: current chord diagram is rendered
   await waitFor(() => expect(screen.queryByRole('img', { name: /Chord diagram for/ })).toBeTruthy(), { timeout: 8000 });
 });
@@ -185,4 +188,71 @@ test('song selector dropdown changes the displayed song (issue #671)', () => {
   expect(
     screen.getAllByText("When your legs don't work like they used to before").length
   ).toBeGreaterThanOrEqual(1);
+});
+
+// Regression guard for issue #727: Practice Mode has an instrument toggle
+// button so users can switch guitar/ukulele without leaving the tab.
+test('instrument toggle requests guitar/ukulele switch (issue #727)', () => {
+  const setInstrument = jest.fn();
+  const { getByRole } = render(<PracticeMode instrument="ukulele" setInstrument={setInstrument} />);
+  const toggle = getByRole('button', { name: /Current instrument: ukulele/ });
+  expect(toggle).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(setInstrument).toHaveBeenCalledWith('guitar');
+});
+
+// Regression guard for issue #827: the "Play chord sound" button indicates
+// when audio is unavailable (AudioContext blocked by autoplay policy) and
+// surfaces a toast instead of silently failing.
+test('Play chord sound button indicates audio is unavailable when AudioContext is blocked (issue #827)', async () => {
+  // AudioContext that resumes but never reaches 'running' — simulates a
+  // browser where autoplay policy blocks audio despite a user gesture.
+  const BlockedAudioContext = class {
+    constructor() {
+      this.state = 'suspended';
+      this.destination = {};
+    }
+    resume() {
+      return Promise.resolve();
+    }
+    createOscillator() {
+      return {
+        connect: () => {},
+        type: '',
+        frequency: { value: 0 },
+        start: () => {},
+        stop: () => {},
+      };
+    }
+    createGain() {
+      return {
+        connect: () => {},
+        gain: {
+          setValueAtTime: () => {},
+          exponentialRampToValueAtTime: () => {},
+        },
+      };
+    }
+    close() {
+      return Promise.resolve();
+    }
+  };
+  const OriginalAudioContext = global.AudioContext;
+  global.AudioContext = BlockedAudioContext;
+
+  try {
+    const { getByText } = render(<PracticeMode />);
+    fireEvent.click(getByText('▶ Start'));
+    // The audio-unavailable banner appears once initAudioContext determines
+    // audio cannot reach 'running' state.
+    await waitFor(() => expect(getByText(/Audio unavailable/i)).toBeTruthy(), {
+      timeout: 5000,
+    });
+    // The Play chord sound button should be disabled and indicate audio is blocked.
+    const playButton = getByText(/Audio blocked/i);
+    expect(playButton.disabled).toBe(true);
+    expect(playButton.getAttribute('aria-label')).toContain('unavailable');
+  } finally {
+    global.AudioContext = OriginalAudioContext;
+  }
 });

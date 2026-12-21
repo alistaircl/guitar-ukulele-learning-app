@@ -765,6 +765,16 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
 
   const handlePlaySound = async () => {
     if (!current.chord) return;
+    // Audio is blocked by the browser autoplay policy — surface clear
+    // feedback instead of silently doing nothing (issue #827).
+    if (!audioReady) {
+      addToast(
+        'Chord playback is unavailable — audio is blocked by your browser\'s autoplay policy. Tap "Enable Audio" above, then try again.'
+      );
+      setIsPlayingSound(true);
+      setTimeout(() => setIsPlayingSound(false), 500);
+      return;
+    }
     setIsPlayingSound(true);
     try {
       await playChord(current.chord);
@@ -960,6 +970,32 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
           <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {selectedSong.bpm} BPM • {selectedSong.artist}
           </span>
+          <button
+            type="button"
+            onClick={(e) => { e.preventDefault(); setInstrumentProp?.(instrument === 'ukulele' ? 'guitar' : 'ukulele'); }}
+            className="control-btn"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.5rem 1rem',
+              background: 'var(--bg-panel)',
+              border: '2px solid var(--accent-primary)',
+              borderRadius: '8px',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: '0.9rem',
+              fontWeight: '600',
+              marginLeft: '0.5rem'
+            }}
+            aria-label={`Current instrument: ${instrument}. Click to switch to ${instrument === 'ukulele' ? 'guitar' : 'ukulele'}`}>
+            {instrument === 'ukulele' ? (
+              <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎵</span>
+            ) : (
+              <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎸</span>
+            )}
+            {instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}<span style={{ fontSize: '0.8rem', opacity: 0.7, marginLeft: '0.25rem' }}> • current</span>
+          </button>
         </div>
         <div>
           {!isPlaying && countdown === null && (
@@ -1096,7 +1132,7 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
               }}>
                 {current.chord}
               </span>
-              {isPlaying && chordData && (
+              {chordData && (
                 <div style={{ marginTop: '0.5rem', display: 'flex', justifyContent: 'center' }}>
                   <ChordDiagram
                     frets={chordData.frets}
@@ -1339,14 +1375,21 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
           type="button"
           className="control-btn"
           onClick={handlePlaySound}
-          aria-label={isPlayingSound ? 'Stop playing chord sound' : 'Play chord sound'}
+          aria-label={
+            !audioReady
+              ? 'Chord sound unavailable — audio blocked by browser autoplay policy'
+              : isPlayingSound
+                ? 'Stop playing chord sound'
+                : 'Play chord sound'
+          }
           aria-pressed={isPlayingSound}
+          disabled={!audioReady}
           style={{
             background: isPlayingSound ? 'var(--accent-secondary)' : 'var(--accent-secondary)',
-            opacity: isPlayingSound ? 0.8 : 1
+            opacity: (!audioReady || isPlayingSound) ? 0.6 : 1
           }}
         >
-          {isPlayingSound ? '🔊 Playing…' : '🔊 Play'}
+          {!audioReady ? '🔊 Audio blocked' : isPlayingSound ? '🔊 Playing…' : '🔊 Play'}
         </button>
         <button type="button" className="control-btn" onClick={nextLine} aria-label="Next line" disabled={currentIndex === selectedSong.lyrics.length - 1}>
           Next →
