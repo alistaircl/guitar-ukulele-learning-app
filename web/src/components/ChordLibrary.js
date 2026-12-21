@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import ChordDetail from './ChordDetail';
+import ChordDetail, { playChordFor } from './ChordDetail';
 import ChordDiagram from './ChordDiagram';
 import { FaArrowLeft, FaSearch } from 'react-icons/fa';
 import { getAllChords, searchChordsByInstrument } from '../data/chords';
@@ -176,6 +176,21 @@ function ChordCard({ chord, selected, onClick }) {
              (v.fingers || []).every((f, i) => f === chord.fingers[i]))
   );
   const variationCount = distinctVariations.length > 0 ? distinctVariations.length + 1 : 0;
+  const { add: addToast } = useToast();
+  const [isPlayingChord, setIsPlayingChord] = useState(false);
+
+  const handlePlayChord = (e) => {
+    if (e) e.stopPropagation(); // playing a chord must not also open the detail view
+    setIsPlayingChord(true);
+    playChordFor(chord.name, (err) => {
+      console.error('Failed to play chord audio:', err);
+      addToast(
+        'Could not play chord audio. Audio may be blocked by browser autoplay policy — interact with the page, then try again.'
+      );
+      setIsPlayingChord(false);
+    });
+    setTimeout(() => setIsPlayingChord(false), 700);
+  };
   return (
     <div
       className={`chord-card ${selected ? 'selected' : ''}`}
@@ -198,6 +213,25 @@ function ChordCard({ chord, selected, onClick }) {
           {variationCount} variation{variationCount > 1 ? 's' : ''} available
         </div>
       )}
+      <button
+        type="button"
+        className="chord-play-btn"
+        onClick={handlePlayChord}
+        aria-label={isPlayingChord ? `Stop playing ${chord.name} chord` : `Play ${chord.name} chord`}
+        aria-pressed={isPlayingChord}
+        style={{
+          marginTop: '0.5rem',
+          padding: '0.2rem 0.6rem',
+          fontSize: '0.75rem',
+          background: isPlayingChord ? 'var(--accent-primary)' : 'var(--bg-panel)',
+          color: isPlayingChord ? 'white' : 'var(--text-primary)',
+          border: 'none',
+          borderRadius: '4px',
+          cursor: 'pointer'
+        }}
+      >
+        {isPlayingChord ? '⏸' : '▶'}
+      </button>
     </div>
   );
 }

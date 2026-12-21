@@ -83,7 +83,7 @@ function playChordNotes(freqs, onError) {
   setTimeout(() => ctx.close(), 600);
 }
 
-function playChordFor(chordName, onError) {
+export function playChordFor(chordName, onError) {
   if (!chordName) return;
   const key = Object.keys(CHORD_FREQ).find(
     (k) => k.toLowerCase() === chordName.toLowerCase()
