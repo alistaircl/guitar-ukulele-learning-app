@@ -179,3 +179,22 @@ test('chord cards are clickable for detailed view (issue #675)', () => {
   fireEvent.keyDown(chordCard, { key: 'Enter' });
   expect(screen.getByText('▶ Play chord')).toBeTruthy();
 });
+
+// Regression guard for issue #829: chord cards in the grid render a play
+// button that previews the chord audio without navigating to the detail view.
+test('chord cards render a play button that previews from the grid (issue #829)', () => {
+  render(<ChordLibrary />);
+  // Each chord card has a play button labeled with the chord name.
+  const playC = screen.getByRole('button', { name: 'Play C chord' });
+  expect(playC).toBeTruthy();
+  expect(playC.textContent).toContain('▶');
+
+  // Clicking the play button previews the chord but does NOT open the
+  // chord detail view (stopPropagation on the card's onClick).
+  fireEvent.click(playC);
+  expect(screen.queryByText('▶ Play chord')).toBeNull();
+
+  // Clicking the chord card body still opens the detail view.
+  fireEvent.click(screen.getByText('C').closest('[role="button"]'));
+  expect(screen.getByText('▶ Play chord')).toBeTruthy();
+});
