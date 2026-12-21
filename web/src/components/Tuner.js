@@ -111,6 +111,11 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
     setInstrument(next);
     setInstrumentProp?.(next);
   };
+  // Whether the Web Audio API (AudioContext) is available in this browser.
+  // When it is not, reference tones cannot play at all — disable the tone
+  // buttons and indicate the limitation upfront instead of surfacing an
+  // error only after a click (issue #828).
+  const audioCtxAvailable = typeof window !== 'undefined' && !!(window.AudioContext || window.webkitAudioContext);
   const [tuning, setTuning] = useState(() => {
     const inst = (() => {
       const { value: saved, error } = safeStorageGet(INSTRUMENT_PREFERENCE_KEY);
@@ -593,7 +598,7 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
             {tuning === key && (
               <div className="reference-tones">
                 {TUNINGS[key].notes.map((note, idx) => (
-                  <button type="button" key={note} className={`tone-btn${playingToneNote === note ? ' playing' : ''}`} onClick={() => playReferenceTone(TUNINGS[key].freq[idx], note)} aria-label={`Play reference tone for ${note}`} aria-pressed={playingToneNote === note} style={{ background: playingToneNote === note ? 'var(--accent-primary)' : 'var(--bg-panel)', color: playingToneNote === note ? 'white' : 'var(--text-primary)' }}>
+                  <button type="button" key={note} className={`tone-btn${playingToneNote === note ? ' playing' : ''}`} onClick={() => playReferenceTone(TUNINGS[key].freq[idx], note)} aria-label={`Play reference tone for ${note}`} aria-pressed={playingToneNote === note} disabled={!audioCtxAvailable} style={{ background: playingToneNote === note ? 'var(--accent-primary)' : 'var(--bg-panel)', color: playingToneNote === note ? 'white' : 'var(--text-primary)', opacity: !audioCtxAvailable ? 0.5 : 1, cursor: !audioCtxAvailable ? 'not-allowed' : 'pointer' }}>
                     {note}
                   </button>
                 ))}
@@ -602,6 +607,11 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
           </div>
         ))}
       </div>
+      {!audioCtxAvailable && (
+        <div className="error-message" role="alert" style={{ marginTop: '0.5rem' }}>
+          Reference tones require the Web Audio API, which is not supported in this browser.
+        </div>
+      )}
       {referenceToneError && <div className="error-message">{referenceToneError}</div>}
       {isStarting && (
         <div className="loading" role="status" aria-live="polite" aria-label="Tuner is initializing — microphone access and audio context are being set up">

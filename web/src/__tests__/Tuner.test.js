@@ -144,3 +144,24 @@ test('Start button activates the tuner (issue #599)', async () => {
     navigator.mediaDevices = originalMediaDevices;
   }
 });
+
+// Regression guard for issue #828: when the Web Audio API is unavailable,
+// reference tone buttons are disabled upfront and a clear indication is
+// shown instead of surfacing an error only after a click.
+test('disables reference tone buttons and indicates Web Audio API unavailability upfront (issue #828)', () => {
+  const originalAudioContext = window.AudioContext;
+  const originalWebkitAudioContext = window.webkitAudioContext;
+  window.AudioContext = undefined;
+  window.webkitAudioContext = undefined;
+  try {
+    const { getByLabelText, getByText } = render(<Tuner />);
+    // The first tuning (Standard GCEA) renders its reference tones by default.
+    const toneBtn = getByLabelText(/Play reference tone for G4/);
+    expect(toneBtn.disabled).toBe(true);
+    // Upfront indication that reference tones require Web Audio API.
+    expect(getByText(/Web Audio API/)).toBeTruthy();
+  } finally {
+    window.AudioContext = originalAudioContext;
+    window.webkitAudioContext = originalWebkitAudioContext;
+  }
+});
