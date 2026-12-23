@@ -179,3 +179,21 @@ test('chord cards are clickable for detailed view (issue #675)', () => {
   fireEvent.keyDown(chordCard, { key: 'Enter' });
   expect(screen.getByText('▶ Play chord')).toBeTruthy();
 });
+
+// Regression guard for issue #834: searching "min" (a partial of "minor")
+// must surface minor chords (Am, Cm, Dm, ...), consistent with searching the
+// full word "minor" or the shorthand "m", and must not surface maj7 chords.
+test.each([['ukulele'], ['guitar']])('searching "min" returns minor chords for %s (issue #834)', (instrument) => {
+  const results = searchChordsByInstrument('min', instrument);
+  const names = results.map(chord => chord.name);
+  expect(names).toContain('Am');
+  expect(names).toContain('Cm');
+  expect(names).toContain('Dm');
+  expect(names).toContain('Em');
+  expect(names).toContain('Fm');
+  expect(names).toContain('Gm');
+  expect(names).toContain('F#m');
+  expect(names).toContain('G#m');
+  expect(names).not.toContain('Cmaj7');
+  expect(names).not.toContain('Gmaj7');
+});
