@@ -97,6 +97,23 @@ test('searching "m" returns only minor chords, excludes maj7', () => {
   expect(names).not.toContain('Fmaj7');
 });
 
+// Regression guard for issue #834: searching "min" (partial "minor")
+// returns minor chords, consistent with searching the full word "minor".
+test.each([['ukulele'], ['guitar']])('searching "min" returns minor chords (issue #834)', (instrument) => {
+  const results = searchChordsByInstrument('min', instrument);
+  const names = results.map(chord => chord.name);
+  expect(names).toContain('Am');
+  expect(names).toContain('Cm');
+  expect(names).toContain('Dm');
+  expect(names).toContain('Em');
+  expect(names).toContain('Fm');
+  expect(names).toContain('Gm');
+  expect(names).toContain('F#m');
+  expect(names).toContain('G#m');
+  expect(names).not.toContain('Cmaj7');
+  expect(names).not.toContain('Gmaj7');
+});
+
 // Regression guard for issue #485: clicking a chord card opens the chord
 // detail view (ChordPage/ChordDetail) instead of leaving the grid unchanged.
 test('clicking a chord card opens the chord detail view', () => {
@@ -177,5 +194,24 @@ test('chord cards are clickable for detailed view (issue #675)', () => {
   fireEvent.click(screen.getByText('Back to Chord Library').closest('button'));
   const chordCard = screen.getByText('G').closest('[role="button"]');
   fireEvent.keyDown(chordCard, { key: 'Enter' });
+  expect(screen.getByText('▶ Play chord')).toBeTruthy();
+});
+
+// Regression guard for issue #829: chord cards in the grid render a play
+// button that previews the chord audio without navigating to the detail view.
+test('chord cards render a play button that previews from the grid (issue #829)', () => {
+  render(<ChordLibrary />);
+  // Each chord card has a play button labeled with the chord name.
+  const playC = screen.getByRole('button', { name: 'Play C chord' });
+  expect(playC).toBeTruthy();
+  expect(playC.textContent).toContain('▶');
+
+  // Clicking the play button previews the chord but does NOT open the
+  // chord detail view (stopPropagation on the card's onClick).
+  fireEvent.click(playC);
+  expect(screen.queryByText('▶ Play chord')).toBeNull();
+
+  // Clicking the chord card body still opens the detail view.
+  fireEvent.click(screen.getByText('C').closest('[role="button"]'));
   expect(screen.getByText('▶ Play chord')).toBeTruthy();
 });
