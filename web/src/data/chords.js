@@ -158,6 +158,7 @@ export function searchChords(query) {
     .replace(/\s+major\s+seventh\b/g, 'maj7') // "c major seventh" -> "cmaj7"
     .replace(/\s+major\s+7th\b/g, 'maj7')     // "c major 7th" -> "cmaj7"
     .replace(/\s+minor\b/g, 'm')      // "c minor" -> "cm"
+    .replace(/\bmin\b/g, 'm')         // "min" -> "m" (partial "minor" query)
     .replace(/\s+major\b/g, '')       // "c major" -> "c"
     .replace(/\s+(seventh|7th)\b/g, '7')  // "c seventh" -> "c7"
     .replace(/\s+sus4\b/g, 'sus4')    // "c sus4" -> "csus4"
@@ -364,6 +365,7 @@ export function searchChordsByInstrument(query, instrument = 'ukulele') {
     .replace(/\s+major\s+seventh\b/g, 'maj7') // "c major seventh" -> "cmaj7"
     .replace(/\s+major\s+7th\b/g, 'maj7')     // "c major 7th" -> "cmaj7"
     .replace(/\s+minor\b/g, 'm')
+    .replace(/\bmin\b/g, 'm')         // "min" -> "m" (partial "minor" query)
     .replace(/\s+major\b/g, '')
     .replace(/\s+(seventh|7th)\b/g, '7')
     .replace(/\s+sus4\b/g, 'sus4')    // "c sus4" -> "csus4"
