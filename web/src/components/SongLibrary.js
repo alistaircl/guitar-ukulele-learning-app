@@ -26,15 +26,20 @@ function SongLibrary({ instrument = 'ukulele', onStartPractice, onInstrumentSwit
   if (readError) {
     addToast('Unable to read your saved song filters (storage unavailable).');
   }
-  const parsedFilters = raw
-    ? (() => {
-        try {
-          return JSON.parse(raw);
-        } catch {
-          return null;
-        }
-      })()
-    : null;
+  let parsedFilters = null;
+  let filtersCorrupt = false;
+  if (raw) {
+    try {
+      parsedFilters = JSON.parse(raw);
+    } catch {
+      // Corrupt JSON in localStorage — surface it instead of silently
+      // resetting the user's filters with no warning (issue #839).
+      filtersCorrupt = true;
+    }
+  }
+  if (filtersCorrupt) {
+    addToast('Saved song filters were corrupted and have been reset to defaults.');
+  }
   const initialFilters = {
     searchQuery: parsedFilters?.searchQuery ?? '',
     difficultyFilter: parsedFilters?.difficultyFilter ?? 'All',
