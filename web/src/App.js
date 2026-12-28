@@ -14,6 +14,22 @@ const TABS = [
   { id: 'practice', label: 'Practice', icon: <FaBullseye /> },
 ];
 
+// Map a URL path's last segment to an app tab, so direct navigation to a
+// sub-route (e.g. /tuner, /chords, /songs, /practice) opens the right view
+// instead of 404ing on GitHub Pages (issue #841).
+const ROUTE_TO_TAB = {
+  tuner: 'tuner',
+  chords: 'chords',
+  songs: 'songs',
+  practice: 'practice',
+};
+
+function tabFromRoute(route) {
+  if (!route) return null;
+  var seg = route.split('/').filter(Boolean).pop();
+  return ROUTE_TO_TAB[seg] || null;
+}
+
 function App() {
   const { add: addToast } = useToast();
   const [activeTab, setActiveTab] = useState('tuner');
@@ -36,6 +52,21 @@ function App() {
       addToast(`Unable to save your instrument preference: ${result.error.message}`);
     }
   }, [instrument, addToast]);
+
+  // On first mount, honor a route preserved by the GitHub Pages 404 fallback
+  // (e.g. ?__route=/chords) so a direct link or refresh opens the right tab
+  // instead of always defaulting to Tuner (issue #841). Then strip the param
+  // so it isn't left in the address bar.
+  useEffect(() => {
+    var match = window.location.search.match(/[?&]__route=([^&]*)/);
+    var intended = match ? decodeURIComponent(match[1]) : null;
+    var tab = intended ? tabFromRoute(intended) : null;
+    if (tab) {
+      setActiveTab(tab);
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleStartPractice = (song) => {
     setPracticeSongId(song.id);

@@ -9,14 +9,19 @@ import { useToast } from './Toast';
 const PRACTICE_PROGRESS_KEY = 'practice-progress';
 
 const loadProgress = (songId) => {
-  if (typeof localStorage === 'undefined') return null;
+  if (typeof localStorage === 'undefined') return { data: null, corrupt: false };
   try {
     const data = localStorage.getItem(`${PRACTICE_PROGRESS_KEY}-${songId}`);
-    if (data) return JSON.parse(data);
+    if (data === null) return { data: null, corrupt: false };
+    // Validate before parsing: a corrupt localStorage value must not be
+    // silently swallowed — it would reset the user's progress with no warning
+    // (issue #839). Surface the corruption so the caller can notify and reset.
+    return { data: JSON.parse(data), corrupt: false };
   } catch (e) {
-    // localStorage not available or parse error — silently degrade
+    // Corrupt JSON in localStorage — fall back to defaults and let the caller
+    // notify the user instead of silently losing their saved progress.
+    return { data: null, corrupt: true };
   }
-  return null;
 };
 
 const saveProgress = (songId, streak, totalCorrect) => {
@@ -365,13 +370,13 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
   const [countdown, setCountdown] = useState(null);
   const [streak, setStreak] = useState(() => {
     const sid = initialSongId || PRACTICE_SONGS[0].id;
-    const p = loadProgress(sid);
-    return p ? p.streak : 0;
+    const { data } = loadProgress(sid);
+    return data ? data.streak : 0;
   });
   const [totalCorrect, setTotalCorrect] = useState(() => {
     const sid = initialSongId || PRACTICE_SONGS[0].id;
-    const p = loadProgress(sid);
-    return p ? p.totalCorrect : 0;
+    const { data } = loadProgress(sid);
+    return data ? data.totalCorrect : 0;
   });
   const [feedback, setFeedback] = useState(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
@@ -379,6 +384,17 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
   const [audioReady, setAudioReady] = useState(true); // optimistic; flips to false when AudioContext can't reach 'running'
   const [isPlayingSound, setIsPlayingSound] = useState(false);
   const { add: addToast } = useToast();
+
+  // Detect corrupted saved practice progress and notify the user instead of
+  // silently resetting it (issue #839). Checked on mount and whenever the
+  // song changes, since loadProgress now reports corruption explicitly.
+  useEffect(() => {
+    const sid = initialSongId || PRACTICE_SONGS[0].id;
+    const { corrupt } = loadProgress(sid);
+    if (corrupt) {
+      addToast('Saved practice progress was corrupted and has been reset to defaults.');
+    }
+  }, [initialSongId, addToast]);
 
   // Ref mirrors of state that the rAF playback loop reads directly. Using refs
   // here avoids the stale-closure bug (#267) where the loop kept re-invoking the
@@ -946,9 +962,12 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
               // persists across tab switches (issue #637).
               onSongChange?.(song.id);
               // Load saved progress for the new song (issue #161)
-              const p = loadProgress(song.id);
-              setStreak(p ? p.streak : 0);
-              setTotalCorrect(p ? p.totalCorrect : 0);
+              const { data, corrupt } = loadProgress(song.id);
+              setStreak(data ? data.streak : 0);
+              setTotalCorrect(data ? data.totalCorrect : 0);
+              if (corrupt) {
+                addToast('Saved practice progress was corrupted and has been reset to defaults.');
+              }
             }}
             disabled={isPlaying}
             className="song-selector"
@@ -960,6 +979,32 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
           <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {selectedSong.bpm} BPM • {selectedSong.artist}
           </span>
+          <button
+            type="button"
+            onClick={(e) => { e.preventDefault(); setInstrumentProp?.(instrument === 'ukulele' ? 'guitar' : 'ukulele'); }}
+            className="control-btn"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.5rem 1rem',
+              background: 'var(--bg-panel)',
+              border: '2px solid var(--accent-primary)',
+              borderRadius: '8px',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: '0.9rem',
+              fontWeight: '600',
+              marginLeft: '0.5rem'
+            }}
+            aria-label={`Current instrument: ${instrument}. Click to switch to ${instrument === 'ukulele' ? 'guitar' : 'ukulele'}`}>
+            {instrument === 'ukulele' ? (
+              <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎵</span>
+            ) : (
+              <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎸</span>
+            )}
+            {instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}<span style={{ fontSize: '0.8rem', opacity: 0.7, marginLeft: '0.25rem' }}> • current</span>
+          </button>
         </div>
         <div>
           {!isPlaying && countdown === null && (
@@ -1096,7 +1141,7 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
               }}>
                 {current.chord}
               </span>
-              {isPlaying && chordData && (
+              {chordData && (
                 <div style={{ marginTop: '0.5rem', display: 'flex', justifyContent: 'center' }}>
                   <ChordDiagram
                     frets={chordData.frets}
