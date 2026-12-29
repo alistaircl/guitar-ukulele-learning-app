@@ -144,3 +144,25 @@ test('Start button activates the tuner (issue #599)', async () => {
     navigator.mediaDevices = originalMediaDevices;
   }
 });
+
+// Regression guard for issue #828: when the Web Audio API is unavailable,
+// reference tone buttons are disabled and clearly labeled up front instead
+// of failing only after the user clicks them.
+test('reference tone buttons are disabled when Web Audio API is unavailable (issue #828)', () => {
+  const originalAudioContext = window.AudioContext;
+  const originalWebkitAudioContext = window.webkitAudioContext;
+  window.AudioContext = undefined;
+  window.webkitAudioContext = undefined;
+  try {
+    render(<Tuner />);
+    const toneButtons = screen.getAllByRole('button', { name: /^Reference tone for/ });
+    expect(toneButtons.length).toBeGreaterThan(0);
+    toneButtons.forEach((btn) => {
+      expect(btn.disabled).toBe(true);
+      expect(btn.getAttribute('aria-label')).toMatch(/Web Audio API not supported/i);
+    });
+  } finally {
+    window.AudioContext = originalAudioContext;
+    window.webkitAudioContext = originalWebkitAudioContext;
+  }
+});
