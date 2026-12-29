@@ -275,3 +275,4 @@ function getVariationDescription(label) {
 }
 
 export default ChordDetail;
+export { playChordFor };
