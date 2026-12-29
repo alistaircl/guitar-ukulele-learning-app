@@ -33,6 +33,34 @@ test('shows an error message when microphone permission is denied (issue #486)',
   }
 });
 
+// Regression guard for issue #729: a 'No microphone found' (NotFoundError)
+// error shows a 'Retry microphone access' button so users can retry after
+// connecting a microphone.
+test('shows a retry button when no microphone is found (issue #729)', async () => {
+  const originalAudioContext = window.AudioContext;
+  const originalMediaDevices = navigator.mediaDevices;
+  window.AudioContext = class {
+    constructor() { this.state = 'running'; }
+  };
+  navigator.mediaDevices = {
+    getUserMedia: jest.fn(() => {
+      const err = new Error('No microphone found');
+      err.name = 'NotFoundError';
+      return Promise.reject(err);
+    }),
+  };
+  try {
+    render(<Tuner />);
+    fireEvent.click(screen.getByText('Start'));
+    await act(async () => {});
+    expect(screen.getByText(/No microphone found/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Retry microphone access/i })).toBeTruthy();
+  } finally {
+    window.AudioContext = originalAudioContext;
+    navigator.mediaDevices = originalMediaDevices;
+  }
+});
+
 // Regression guard for issue #538: starting the tuner shows a loading state
 // (and disables Start) while microphone permission and the audio context are
 // being initialized, instead of leaving the user with no feedback.
