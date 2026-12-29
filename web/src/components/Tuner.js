@@ -244,14 +244,17 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         setError('Microphone access denied. Enable microphone permissions in your browser settings, then click Retry below.');
         setMicPermissionDenied(true);
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        setError('No microphone found. Please connect a microphone, then click Retry below.');
+        setMicPermissionDenied(true);
+      } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+        setError('Microphone is in use by another app or is not responding. Please close other apps, then click Retry below.');
+        setMicPermissionDenied(true);
       } else if (err.name === 'NotSupportedError') {
         setError('Browser does not support microphone access. Please try a modern browser with microphone support.');
-      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
-        setError('No microphone found. Please connect a microphone and try again.');
-      } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
-        setError('Microphone is in use by another app or is not responding. Please close other apps and try again.');
       } else {
-        setError(`Microphone error: ${err.message || 'Unknown error'}. Please check your mic and try again.`);
+        setError(`Microphone error: ${err.message || 'Unknown error'}. Please check your mic and click Retry below.`);
+        setMicPermissionDenied(true);
       }
     } finally {
       // Always clear the starting flag, whether the flow succeeded or failed,
@@ -522,6 +525,11 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
     ? Math.abs(detectedNote.cents) < 5 ? 'in-tune' : detectedNote.cents > 0 ? 'sharp' : 'flat'
     : '';
 
+  // Reference tones need the Web Audio API. Detect support up front so the
+  // tone buttons can be disabled and clearly labeled instead of failing only
+  // after the user clicks them (issue #828).
+  const audioSupported = !!(window.AudioContext || window.webkitAudioContext);
+
   return (
     <div className="section tuner-container">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
@@ -590,7 +598,23 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
             {tuning === key && (
               <div className="reference-tones">
                 {TUNINGS[key].notes.map((note, idx) => (
-                  <button type="button" key={note} className={`tone-btn${playingToneNote === note ? ' playing' : ''}`} onClick={() => playReferenceTone(TUNINGS[key].freq[idx], note)} aria-label={`Play reference tone for ${note}`} aria-pressed={playingToneNote === note} style={{ background: playingToneNote === note ? 'var(--accent-primary)' : 'var(--bg-panel)', color: playingToneNote === note ? 'white' : 'var(--text-primary)' }}>
+                  <button
+                    type="button"
+                    key={note}
+                    className={`tone-btn${playingToneNote === note ? ' playing' : ''}${!audioSupported ? ' disabled' : ''}`}
+                    onClick={() => audioSupported && playReferenceTone(TUNINGS[key].freq[idx], note)}
+                    disabled={!audioSupported}
+                    aria-label={audioSupported
+                      ? `Play reference tone for ${note}`
+                      : `Reference tone for ${note} unavailable (Web Audio API not supported)`}
+                    aria-pressed={playingToneNote === note}
+                    style={{
+                      background: playingToneNote === note ? 'var(--accent-primary)' : 'var(--bg-panel)',
+                      color: playingToneNote === note ? 'white' : 'var(--text-primary)',
+                      opacity: !audioSupported ? 0.5 : 1,
+                      cursor: !audioSupported ? 'default' : 'pointer'
+                    }}
+                  >
                     {note}
                   </button>
                 ))}
