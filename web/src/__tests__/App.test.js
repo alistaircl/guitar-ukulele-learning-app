@@ -24,14 +24,16 @@ test('switching tabs resets to library view instead of showing a detail view (is
   expect(screen.getAllByText('Somewhere Over the Rainbow').length).toBeGreaterThan(0);
 });
 
-// Regression guard for issue #597: the document title must not contain the
-// incorrect horse emoji; it should match the Open Graph title exactly.
+// Regression guard for issue #723: the document title must be plain text
+// (no emojis) so screen readers announce a clean title instead of
+// "Guitar Musical Notes Guitar & Ukulele Learning App".
 // The title is defined in public/index.html, so assert against that source.
-
-test('document title contains no horse emoji (issue #597)', () => {
+test('document title contains no emojis (issue #723)', () => {
   const html = fs.readFileSync(path.resolve(__dirname, '../../public/index.html'), 'utf8');
   const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/);
   const title = titleMatch ? titleMatch[1] : '';
   expect(title).not.toContain('🐴');
-  expect(title).toBe('🎸🎵 Guitar & Ukulele Learning App');
+  expect(title).not.toContain('🎸');
+  expect(title).not.toContain('🎵');
+  expect(title).toBe('Guitar & Ukulele Learning App');
 });

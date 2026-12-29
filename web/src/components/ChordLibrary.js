@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import ChordDetail from './ChordDetail';
+import ChordDetail, { playChordFor } from './ChordDetail';
 import ChordDiagram from './ChordDiagram';
 import { FaArrowLeft, FaSearch } from 'react-icons/fa';
 import { getAllChords, searchChordsByInstrument } from '../data/chords';
@@ -176,6 +176,18 @@ function ChordCard({ chord, selected, onClick }) {
              (v.fingers || []).every((f, i) => f === chord.fingers[i]))
   );
   const variationCount = distinctVariations.length > 0 ? distinctVariations.length + 1 : 0;
+  const { add: addToast } = useToast();
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const handlePlayChord = () => {
+    setIsPlaying(true);
+    setTimeout(() => setIsPlaying(false), 700);
+    playChordFor(chord.name, (err) => {
+      console.error(`Failed to play ${chord.name} chord audio:`, err);
+      addToast(`Could not play ${chord.name} chord audio. Interact with the page, then try again.`);
+    });
+  };
+
   return (
     <div
       className={`chord-card ${selected ? 'selected' : ''}`}
@@ -184,9 +196,33 @@ function ChordCard({ chord, selected, onClick }) {
       aria-pressed={selected}
       aria-label={`${chord.name} chord diagram showing ${fingerCount} finger${fingerCount !== 1 ? 's' : ''}${variationCount > 0 ? `, ${variationCount} variation${variationCount > 1 ? 's' : ''} available` : ''}`}
       tabIndex={0}
+      style={{ position: 'relative' }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }}}
     >
       <div className="chord-name">{chord.name}</div>
+      <button
+        type="button"
+        onClick={handlePlayChord}
+        disabled={isPlaying}
+        aria-label={isPlaying ? `Playing ${chord.name} chord` : `Play ${chord.name} chord`}
+        aria-pressed={isPlaying}
+        className="chord-play-btn"
+        style={{
+          position: 'absolute',
+          top: '0.5rem',
+          right: '0.5rem',
+          padding: '0.2rem 0.5rem',
+          fontSize: '0.75rem',
+          cursor: isPlaying ? 'default' : 'pointer',
+          opacity: isPlaying ? 0.6 : 1,
+          background: isPlaying ? 'var(--bg-tertiary)' : 'var(--bg-panel)',
+          border: '2px solid var(--accent-primary)',
+          borderRadius: '6px',
+          color: 'var(--text-primary)'
+        }}
+      >
+        {isPlaying ? '⏸' : '▶'}
+      </button>
       <ChordDiagram frets={chord.frets} fingers={chord.fingers} size={100} className="chord-diagram" />
       <div className="chord-fingers">
         {fingerCount > 0
