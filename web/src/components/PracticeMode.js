@@ -465,7 +465,7 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
             (err && err.message ? err.message : err)
         );
         setAudioReady(false);
-        return;
+        return false;
       }
     }
     // Guard: never schedule audio into a suspended context (issue #155).
@@ -481,7 +481,7 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
         'behavior — the practice timer continues, only the chord sound is skipped.'
       );
       setAudioReady(false);
-      return;
+      return false;
     }
     const osc = audioCtxRef.current.createOscillator();
     const gain = audioCtxRef.current.createGain();
@@ -493,10 +493,11 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
     gain.gain.exponentialRampToValueAtTime(0.01, audioCtxRef.current.currentTime + 0.4);
     osc.start();
     osc.stop(audioCtxRef.current.currentTime + 0.4);
+    return true;
   }, []);
 
   const playChord = useCallback(async (chord) => {
-    if (!chord) return;
+    if (!chord) return false;
     // Ensure AudioContext is initialized and resumed before playing
     await initAudioContext();
     const chordKey = Object.keys(CHORD_FREQ).find(k => k.toLowerCase() === chord.toLowerCase());
@@ -505,9 +506,11 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
       // problem to the user instead of defaulting to A4 (440 Hz).
       console.warn(`PracticeMode: chord "${chord}" not found in CHORD_FREQ — not playing a substitute note`);
       addToast(`Audio unavailable: chord "${chord}" has no frequency data.`);
-      return;
+      return false;
     }
-    CHORD_FREQ[chordKey].forEach(freq => playNote(freq));
+    let played = false;
+    CHORD_FREQ[chordKey].forEach(freq => { if (playNote(freq)) played = true; });
+    return played;
   }, [playNote, addToast]);
 
   // Auto-scroll the active line into view
@@ -767,7 +770,12 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
     if (!current.chord) return;
     setIsPlayingSound(true);
     try {
-      await playChord(current.chord);
+      const played = await playChord(current.chord);
+      if (!played) {
+        addToast(
+          'Chord sound is unavailable — browser autoplay policy is blocking audio. Tap "Enable Audio" above or interact with the page, then try again.'
+        );
+      }
     } finally {
       // Keep the playing indicator visible for the duration of the tone
       setTimeout(() => setIsPlayingSound(false), 500);
@@ -1339,14 +1347,23 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
           type="button"
           className="control-btn"
           onClick={handlePlaySound}
-          aria-label={isPlayingSound ? 'Stop playing chord sound' : 'Play chord sound'}
+          disabled={!audioReady}
+          aria-label={!audioReady
+            ? 'Play chord sound unavailable — audio is blocked by browser autoplay policy'
+            : isPlayingSound
+              ? 'Stop playing chord sound'
+              : 'Play chord sound'}
           aria-pressed={isPlayingSound}
           style={{
             background: isPlayingSound ? 'var(--accent-secondary)' : 'var(--accent-secondary)',
-            opacity: isPlayingSound ? 0.8 : 1
+            opacity: (!audioReady || isPlayingSound) ? 0.5 : 1
           }}
         >
-          {isPlayingSound ? '🔊 Playing…' : '🔊 Play'}
+          {!audioReady
+            ? '🔊 Play (audio off)'
+            : isPlayingSound
+              ? '🔊 Playing…'
+              : '🔊 Play'}
         </button>
         <button type="button" className="control-btn" onClick={nextLine} aria-label="Next line" disabled={currentIndex === selectedSong.lyrics.length - 1}>
           Next →
