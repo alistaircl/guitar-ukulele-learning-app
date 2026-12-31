@@ -9,25 +9,36 @@ import { useToast } from './Toast';
 const PRACTICE_PROGRESS_KEY = 'practice-progress';
 
 const loadProgress = (songId) => {
-  if (typeof localStorage === 'undefined') return null;
+  if (typeof localStorage === 'undefined') return { data: null, error: null };
   try {
-    const data = localStorage.getItem(`${PRACTICE_PROGRESS_KEY}-${songId}`);
-    if (data) return JSON.parse(data);
+    const raw = localStorage.getItem(`${PRACTICE_PROGRESS_KEY}-${songId}`);
+    if (raw === null) return { data: null, error: null };
+    return { data: JSON.parse(raw), error: null };
   } catch (e) {
-    // localStorage not available or parse error — silently degrade
+    // Surface JSON.parse corruption instead of silently losing preferences (issue #839).
+    return {
+      data: null,
+      error: new Error(
+        `Saved practice data is corrupted and has been reset: ${e.message}`,
+      ),
+    };
   }
-  return null;
 };
 
 const saveProgress = (songId, streak, totalCorrect) => {
-  if (typeof localStorage === 'undefined') return;
+  if (typeof localStorage === 'undefined') return { success: true, error: null };
   try {
     localStorage.setItem(
       `${PRACTICE_PROGRESS_KEY}-${songId}`,
       JSON.stringify({ streak, totalCorrect })
     );
+    return { success: true, error: null };
   } catch (e) {
-    // localStorage not available or full — silently degrade
+    // Surface write failures instead of silently dropping progress (issue #839).
+    return {
+      success: false,
+      error: new Error(`Could not save practice progress: ${e.message}`),
+    };
   }
 };
 
@@ -363,16 +374,11 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [countdown, setCountdown] = useState(null);
-  const [streak, setStreak] = useState(() => {
-    const sid = initialSongId || PRACTICE_SONGS[0].id;
-    const p = loadProgress(sid);
-    return p ? p.streak : 0;
-  });
-  const [totalCorrect, setTotalCorrect] = useState(() => {
-    const sid = initialSongId || PRACTICE_SONGS[0].id;
-    const p = loadProgress(sid);
-    return p ? p.totalCorrect : 0;
-  });
+  const [streak, setStreak] = useState(0);
+  const [totalCorrect, setTotalCorrect] = useState(0);
+  // Track whether persisted progress has been loaded for the current session,
+  // so we only surface a corruption toast once (issue #839).
+  const progressLoadedRef = useRef(false);
   const [feedback, setFeedback] = useState(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [beatPulse, setBeatPulse] = useState(false);
@@ -407,6 +413,20 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
   const playbackStartTimeRef = useRef(null);
   const cumulativeDurationsRef = useRef([]); // Cache of cumulative line durations
   const pausedElapsedRef = useRef(null); // Track elapsed time during pause (replaces window._pausedPlaybackElapsed)
+
+  // Load persisted progress for the initial song and surface any corruption to
+  // the user instead of silently resetting (issue #839). Runs once on mount.
+  useEffect(() => {
+    if (progressLoadedRef.current) return;
+    progressLoadedRef.current = true;
+    const sid = selectedSong.id;
+    const result = loadProgress(sid);
+    if (result.error) {
+      addToast(result.error.message);
+    }
+    setStreak(result.data ? result.data.streak : 0);
+    setTotalCorrect(result.data ? result.data.totalCorrect : 0);
+  }, [addToast, selectedSong]);
 
   const resetSong = useCallback(() => {
     setIsPlaying(false);
@@ -448,8 +468,11 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
   // Persist practice progress to localStorage whenever it changes (issue #161).
   // Fires on mount too, but saves back the same values that were loaded — harmless.
   useEffect(() => {
-    saveProgress(selectedSong.id, streak, totalCorrect);
-  }, [streak, totalCorrect, selectedSong.id]);
+    const result = saveProgress(selectedSong.id, streak, totalCorrect);
+    if (!result.success) {
+      addToast(result.error.message);
+    }
+  }, [streak, totalCorrect, selectedSong.id, addToast]);
   
   const playNote = useCallback((freq) => {
     // AudioContext should be initialized by initAudioContext() before first playNote call
@@ -945,10 +968,13 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
               // Keep the parent App's practiceSongId in sync so the selection
               // persists across tab switches (issue #637).
               onSongChange?.(song.id);
-              // Load saved progress for the new song (issue #161)
-              const p = loadProgress(song.id);
-              setStreak(p ? p.streak : 0);
-              setTotalCorrect(p ? p.totalCorrect : 0);
+              // Load saved progress for the new song (issue #161 / #839)
+              const result = loadProgress(song.id);
+              if (result.error) {
+                addToast(result.error.message);
+              }
+              setStreak(result.data ? result.data.streak : 0);
+              setTotalCorrect(result.data ? result.data.totalCorrect : 0);
             }}
             disabled={isPlaying}
             className="song-selector"
