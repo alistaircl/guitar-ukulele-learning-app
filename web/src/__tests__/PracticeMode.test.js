@@ -1,5 +1,6 @@
-import { render, fireEvent, waitFor, screen } from '@testing-library/react';
+import { render, fireEvent, waitFor, screen, act } from '@testing-library/react';
 import PracticeMode from '../components/PracticeMode';
+import { ToastProvider } from '../components/Toast';
 
 // Mock AudioContext so chord playback does not throw in jsdom, which has no
 // Web Audio API. Practice mode must keep working (timer + streak/countdown)
@@ -199,4 +200,37 @@ test('instrument toggle requests guitar/ukulele switch (issue #727)', () => {
   expect(toggle).toBeTruthy();
   fireEvent.click(toggle);
   expect(setInstrument).toHaveBeenCalledWith('guitar');
+});
+
+// Regression guard for issue #827: when the browser's autoplay policy blocks
+// the AudioContext, clicking "Play chord sound" must surface a clear error
+// toast instead of failing silently, and the button should indicate audio is
+// unavailable once a playback attempt has failed.
+test('Play chord sound shows a clear toast when AudioContext is blocked by autoplay policy (issue #827)', async () => {
+  const originalAudioContext = window.AudioContext;
+  const originalWebkitAudioContext = window.webkitAudioContext;
+  window.AudioContext = undefined;
+  window.webkitAudioContext = undefined;
+  try {
+    render(
+      <ToastProvider>
+        <PracticeMode />
+      </ToastProvider>
+    );
+    const playButton = screen.getByRole('button', { name: /Play chord sound/ });
+    expect(playButton).toBeTruthy();
+    expect(playButton.disabled).toBe(false);
+
+    fireEvent.click(playButton);
+    await act(async () => {});
+
+    // A user-visible toast explains the autoplay block and how to recover.
+    expect(screen.getByText(/autoplay policy is blocking audio/i)).toBeTruthy();
+    // The button is disabled after the failed attempt so the user can't keep
+    // clicking a control that cannot produce sound.
+    expect(playButton.disabled).toBe(true);
+  } finally {
+    window.AudioContext = originalAudioContext;
+    window.webkitAudioContext = originalWebkitAudioContext;
+  }
 });
