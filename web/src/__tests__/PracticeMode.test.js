@@ -1,5 +1,6 @@
 import { render, fireEvent, waitFor, screen } from '@testing-library/react';
 import PracticeMode from '../components/PracticeMode';
+import { ToastProvider } from '../components/Toast';
 
 // Mock AudioContext so chord playback does not throw in jsdom, which has no
 // Web Audio API. Practice mode must keep working (timer + streak/countdown)
@@ -185,4 +186,26 @@ test('song selector dropdown changes the displayed song (issue #671)', () => {
   expect(
     screen.getAllByText("When your legs don't work like they used to before").length
   ).toBeGreaterThanOrEqual(1);
+});
+
+// Regression guard for issue #839: corrupted localStorage practice data is
+// detected, the user is notified via a toast, and progress resets to defaults
+// instead of being silently swallowed.
+test('corrupted practice progress localStorage is detected and reset (issue #839)', () => {
+  localStorage.clear();
+  // Plant corrupted JSON under a practice-progress key.
+  localStorage.setItem('practice-progress-1', '{not valid json}}}');
+
+  render(
+    <ToastProvider>
+      <PracticeMode />
+    </ToastProvider>
+  );
+
+  // Streak/totalCorrect reset to defaults (corrupted data not restored).
+  expect(screen.getByText('🔥 0')).toBeDefined();
+  expect(screen.getByText('✓ 0')).toBeDefined();
+
+  // A user-visible toast explains the corruption and reset.
+  expect(screen.getByText(/corrupted and has been reset/i)).toBeTruthy();
 });
