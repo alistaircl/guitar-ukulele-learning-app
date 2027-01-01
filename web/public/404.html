@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guitar & Ukulele Learning App</title>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+    <!--
+      GitHub Pages SPA fallback (issue #841).
+
+      GitHub Pages serves 404.html for any unknown path (e.g. /tuner, /chords,
+      /songs, /practice) while keeping the requested URL in the address bar.
+      Without this, direct navigation or a refresh on a sub-route returns 404.
+
+      Preserve the intended route so the app can open the right tab, then
+      redirect to the app root. index.html reads the __route param and selects
+      the matching tab.
+    -->
+    <script>
+      (function () {
+        var intended = window.location.pathname;
+        var search = window.location.search;
+        // Guard against redirect loops if index.html already handled the route.
+        if (/\/index\.html(?:\?|$|#)/.test(intended)) return;
+        window.location.replace('./index.html?__route=' + encodeURIComponent(intended) + search);
+      })();
+    </script>
+  </body>
+</html>
