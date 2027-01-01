@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import ChordDetail from './ChordDetail';
 import ChordDiagram from './ChordDiagram';
-import { FaArrowLeft, FaSearch } from 'react-icons/fa';
+import { FaArrowLeft, FaSearch, FaVolumeUp } from 'react-icons/fa';
 import { getAllChords, searchChordsByInstrument } from '../data/chords';
 import { safeStorageGet, safeStorageSet } from '../utils/safeStorage';
 import { useToast } from './Toast';
+import { playChordFor } from './ChordDetail';
 
 // Single shared preference key so Tuner, Chord Library and Song Detail all
 // reflect one instrument choice (issue #370).
@@ -131,6 +132,7 @@ function ChordLibrary({ instrument: instrumentProp, setInstrument: setSharedInst
                 chord={chord}
                 selected={selectedChord?.name === chord.name}
                 onClick={() => setSelectedChord(chord)}
+                addToast={addToast}
               />
             ))}
             {filteredChords.length === 0 && searchQuery.trim() !== '' && (
@@ -159,7 +161,7 @@ function ChordPage({ chord, onGoBack }) {
   );
 }
 
-function ChordCard({ chord, selected, onClick }) {
+function ChordCard({ chord, selected, onClick, addToast }) {
   // Count distinct fingers actually used (not fretted strings), so barre
   // shapes where one finger presses multiple strings aren't overstated.
   // Falls back to the fretted-string count when no finger data is present.
@@ -193,6 +195,30 @@ function ChordCard({ chord, selected, onClick }) {
           ? `${fingerCount} finger${fingerCount > 1 ? 's' : ''}`
           : 'Open chord'}
       </div>
+      <button
+        type="button"
+        className="chord-play-btn"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          playChordFor(chord.name, (err) => {
+            addToast(`Could not play "${chord.name}" audio — audio may be blocked by browser autoplay policy.`);
+          });
+        }}
+        aria-label={`Play ${chord.name} chord sound`}
+        style={{
+          padding: '0.25rem 0.5rem',
+          fontSize: '1rem',
+          cursor: 'pointer',
+          background: 'var(--bg-panel)',
+          border: '1px solid var(--accent-primary)',
+          borderRadius: '4px',
+          color: 'var(--text-primary)',
+          marginTop: '0.25rem'
+        }}
+      >
+        <FaVolumeUp size={16} />
+      </button>
       {variationCount > 0 && (
         <div className="variations-badge">
           {variationCount} variation{variationCount > 1 ? 's' : ''} available
