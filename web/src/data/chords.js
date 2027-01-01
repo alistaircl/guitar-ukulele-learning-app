@@ -202,6 +202,9 @@ export function searchChords(query) {
   if (lowerQuery === 'minor') {
     return ALL_CHORDS.filter(chord => /^[a-g][#b]?m(7|$)/.test(chord.name.toLowerCase()));
   }
+  if (lowerQuery === 'min') {
+    return ALL_CHORDS.filter(chord => /^[a-g][#b]?m(7|$)/.test(chord.name.toLowerCase()));
+  }
   if (lowerQuery === 'major') {
     return ALL_CHORDS.filter(chord => {
       const name = chord.name.toLowerCase();
@@ -396,6 +399,9 @@ export function searchChordsByInstrument(query, instrument = 'ukulele') {
 
   // Bare quality-word queries (no root): match all chords of that quality
   if (lowerQuery === 'minor') {
+    return chords.filter(chord => /^[a-g][#b]?m(7|$)/.test(chord.name.toLowerCase()));
+  }
+  if (lowerQuery === 'min') {
     return chords.filter(chord => /^[a-g][#b]?m(7|$)/.test(chord.name.toLowerCase()));
   }
   if (lowerQuery === 'major') {
