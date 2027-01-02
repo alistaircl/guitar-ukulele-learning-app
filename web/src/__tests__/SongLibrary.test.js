@@ -1,7 +1,8 @@
-import { render, fireEvent, screen } from '@testing-library/react';
+import { render, fireEvent, screen, waitFor } from '@testing-library/react';
 import SongLibrary from '../components/SongLibrary';
 import { PRACTICE_SONGS } from '../components/PracticeMode';
 import { getChordByInstrument } from '../data/chords';
+import { ToastProvider } from '../components/Toast';
 
 test('renders SongLibrary with song cards', () => {
   render(<SongLibrary />);
@@ -89,4 +90,23 @@ test('combined difficulty + key filter filters results (issue #670)', () => {
   expect(screen.getByText('You Are My Sunshine')).toBeTruthy();
   // Sweet Caroline is key G, should be filtered out
   expect(screen.queryByText('Sweet Caroline')).toBeNull();
+});
+
+// Regression guard for issue #839: corrupted song-filters localStorage is
+// detected, the user is notified via toast, and filters reset to defaults.
+test('corrupted song-filters storage notifies the user and resets (issue #839)', async () => {
+  const key = 'guitar-ukulele-song-filters';
+  localStorage.setItem(key, '{not valid json');
+  try {
+    render(
+      <ToastProvider>
+        <SongLibrary />
+      </ToastProvider>
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/corrupted and have been reset/i)).toBeTruthy()
+    );
+  } finally {
+    localStorage.removeItem(key);
+  }
 });
