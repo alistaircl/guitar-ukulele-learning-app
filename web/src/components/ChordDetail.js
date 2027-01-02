@@ -199,7 +199,29 @@ function ChordDetail({ chord, showPrimaryLabel = false, onClose }) {
           </button>
         )}
       </div>
-      {chordAudioError && <div className="error-message">{chordAudioError}</div>}
+      {chordAudioError && (
+        <div className="error-message" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+          {chordAudioError}
+          <button
+            type="button"
+            className="control-btn"
+            onClick={handlePlayChord}
+            aria-label="Retry playing chord"
+            style={{
+              padding: '0.4rem 0.8rem',
+              fontSize: '0.85rem',
+              cursor: 'pointer',
+              background: 'var(--accent-primary)',
+              color: 'white',
+              border: 'none',
+              borderRadius: '4px',
+              flexShrink: 0
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
       <div className="variations-grid">
         {/* Always display the primary chord first */}
         <div className="variation-item">

@@ -1,5 +1,6 @@
-import { render, fireEvent, waitFor, screen } from '@testing-library/react';
+import { render, fireEvent, waitFor, screen, act } from '@testing-library/react';
 import PracticeMode from '../components/PracticeMode';
+import { ToastProvider } from '../components/Toast';
 
 // Mock AudioContext so chord playback does not throw in jsdom, which has no
 // Web Audio API. Practice mode must keep working (timer + streak/countdown)
@@ -107,9 +108,11 @@ test('Start begins the countdown even when AudioContext.resume() never resolves 
 test('Start button initiates a practice session', async () => {
   const { getByText, queryByText } = render(<PracticeMode />);
   fireEvent.click(getByText('▶ Start'));
-  await waitFor(() => expect(getByText('3')).toBeDefined(), { timeout: 5000 });
-  // Start button gives way to playback controls once the countdown is underway
-  expect(queryByText('▶ Start')).toBeNull();
+  // Countdown begins: Start button gives way to playback controls once the
+  // countdown is underway. Key off Start disappearing rather than bare '3'
+  // text, since the chord diagram now also renders while not playing
+  // (issue #728) and its finger dots emit digits too.
+  await waitFor(() => expect(queryByText('▶ Start')).toBeNull(), { timeout: 5000 });
 });
 
 // Regression guard for issue #536: Reset requires explicit confirmation
@@ -158,9 +161,10 @@ test('Next button advances to next line without resetting the session (issue #51
 test('Start button starts the practice session (issue #600)', async () => {
   const { getByText, queryByText } = render(<PracticeMode />);
   fireEvent.click(getByText('▶ Start'));
-  await waitFor(() => expect(getByText('3')).toBeDefined(), { timeout: 5000 });
-  // Countdown runs -> Start button gives way to playback controls
-  expect(queryByText('▶ Start')).toBeNull();
+  // Countdown begins -> Start gives way to playback controls. Key off Start
+  // disappearing rather than bare '3' text, since finger numbers in the chord
+  // diagram (now rendered while not playing, issue #728) also emit digits.
+  await waitFor(() => expect(queryByText('▶ Start')).toBeNull(), { timeout: 5000 });
   // Playback begins: current chord diagram is rendered
   await waitFor(() => expect(screen.queryByRole('img', { name: /Chord diagram for/ })).toBeTruthy(), { timeout: 8000 });
 });
@@ -185,4 +189,48 @@ test('song selector dropdown changes the displayed song (issue #671)', () => {
   expect(
     screen.getAllByText("When your legs don't work like they used to before").length
   ).toBeGreaterThanOrEqual(1);
+});
+
+// Regression guard for issue #727: Practice Mode has an instrument toggle
+// button so users can switch guitar/ukulele without leaving the tab.
+test('instrument toggle requests guitar/ukulele switch (issue #727)', () => {
+  const setInstrument = jest.fn();
+  const { getByRole } = render(<PracticeMode instrument="ukulele" setInstrument={setInstrument} />);
+  const toggle = getByRole('button', { name: /Current instrument: ukulele/ });
+  expect(toggle).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(setInstrument).toHaveBeenCalledWith('guitar');
+});
+
+// Regression guard for issue #827: when the browser's autoplay policy blocks
+// the AudioContext, clicking "Play chord sound" must surface a clear error
+// toast instead of failing silently, and the button should indicate audio is
+// unavailable once a playback attempt has failed.
+test('Play chord sound shows a clear toast when AudioContext is blocked by autoplay policy (issue #827)', async () => {
+  const originalAudioContext = window.AudioContext;
+  const originalWebkitAudioContext = window.webkitAudioContext;
+  window.AudioContext = undefined;
+  window.webkitAudioContext = undefined;
+  try {
+    render(
+      <ToastProvider>
+        <PracticeMode />
+      </ToastProvider>
+    );
+    const playButton = screen.getByRole('button', { name: /Play chord sound/ });
+    expect(playButton).toBeTruthy();
+    expect(playButton.disabled).toBe(false);
+
+    fireEvent.click(playButton);
+    await act(async () => {});
+
+    // A user-visible toast explains the autoplay block and how to recover.
+    expect(screen.getByText(/autoplay policy is blocking audio/i)).toBeTruthy();
+    // The button is disabled after the failed attempt so the user can't keep
+    // clicking a control that cannot produce sound.
+    expect(playButton.disabled).toBe(true);
+  } finally {
+    window.AudioContext = originalAudioContext;
+    window.webkitAudioContext = originalWebkitAudioContext;
+  }
 });

@@ -97,6 +97,20 @@ test('searching "m" returns only minor chords, excludes maj7', () => {
   expect(names).not.toContain('Fmaj7');
 });
 
+// Regression guard for issue #834: searching "min" returns minor chords
+// (Am, Cm, Dm, etc.), consistent with searching the full word "minor".
+test.each([['ukulele'], ['guitar']])('searching "min" returns minor chords (issue #834)', (instrument) => {
+  const results = searchChordsByInstrument('min', instrument);
+  const names = results.map(chord => chord.name);
+  expect(names).toContain('Am');
+  expect(names).toContain('Cm');
+  expect(names).toContain('Dm');
+  expect(names).toContain('Em');
+  expect(names).not.toContain('Cmaj7');
+  expect(names).not.toContain('Gmaj7');
+  expect(names).not.toContain('Fmaj7');
+});
+
 // Regression guard for issue #485: clicking a chord card opens the chord
 // detail view (ChordPage/ChordDetail) instead of leaving the grid unchanged.
 test('clicking a chord card opens the chord detail view', () => {
