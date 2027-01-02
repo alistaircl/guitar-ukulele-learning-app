@@ -244,14 +244,17 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         setError('Microphone access denied. Enable microphone permissions in your browser settings, then click Retry below.');
         setMicPermissionDenied(true);
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        setError('No microphone found. Please connect a microphone, then click Retry below.');
+        setMicPermissionDenied(true);
+      } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+        setError('Microphone is in use by another app or is not responding. Please close other apps, then click Retry below.');
+        setMicPermissionDenied(true);
       } else if (err.name === 'NotSupportedError') {
         setError('Browser does not support microphone access. Please try a modern browser with microphone support.');
-      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
-        setError('No microphone found. Please connect a microphone and try again.');
-      } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
-        setError('Microphone is in use by another app or is not responding. Please close other apps and try again.');
       } else {
-        setError(`Microphone error: ${err.message || 'Unknown error'}. Please check your mic and try again.`);
+        setError(`Microphone error: ${err.message || 'Unknown error'}. Please check your mic and click Retry below.`);
+        setMicPermissionDenied(true);
       }
     } finally {
       // Always clear the starting flag, whether the flow succeeded or failed,
@@ -590,7 +593,7 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
             {tuning === key && (
               <div className="reference-tones">
                 {TUNINGS[key].notes.map((note, idx) => (
-                  <button type="button" key={note} className={`tone-btn${playingToneNote === note ? ' playing' : ''}`} onClick={() => playReferenceTone(TUNINGS[key].freq[idx], note)} aria-label={`Play reference tone for ${note}`} aria-pressed={playingToneNote === note} style={{ background: playingToneNote === note ? 'var(--accent-primary)' : 'var(--bg-panel)', color: playingToneNote === note ? 'white' : 'var(--text-primary)' }}>
+                  <button type="button" key={note} className={`tone-btn${playingToneNote === note ? ' playing' : ''}`} onClick={() => playReferenceTone(TUNINGS[key].freq[idx], note)} aria-label={`Play reference tone for ${note}`} aria-pressed={playingToneNote === note} disabled={!(window.AudioContext || window.webkitAudioContext)} style={{ background: playingToneNote === note ? 'var(--accent-primary)' : 'var(--bg-panel)', color: playingToneNote === note ? 'white' : 'var(--text-primary)', opacity: !(window.AudioContext || window.webkitAudioContext) ? 0.5 : 1, cursor: !(window.AudioContext || window.webkitAudioContext) ? 'not-allowed' : 'pointer' }}>
                     {note}
                   </button>
                 ))}
