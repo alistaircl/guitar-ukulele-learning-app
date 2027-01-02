@@ -234,3 +234,24 @@ test('Play chord sound shows a clear toast when AudioContext is blocked by autop
     window.webkitAudioContext = originalWebkitAudioContext;
   }
 });
+
+// Regression guard for issue #839: corrupted practice-progress localStorage
+// is detected, the user is notified via toast, and progress resets to defaults.
+test('corrupted practice-progress storage notifies the user and resets (issue #839)', async () => {
+  const { PRACTICE_SONGS } = require('../components/PracticeMode');
+  const songId = PRACTICE_SONGS[0].id;
+  const key = `practice-progress-${songId}`;
+  localStorage.setItem(key, '{not valid json');
+  try {
+    render(
+      <ToastProvider>
+        <PracticeMode />
+      </ToastProvider>
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/corrupted and has been reset/i)).toBeTruthy()
+    );
+  } finally {
+    localStorage.removeItem(key);
+  }
+});

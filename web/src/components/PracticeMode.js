@@ -9,14 +9,24 @@ import { useToast } from './Toast';
 const PRACTICE_PROGRESS_KEY = 'practice-progress';
 
 const loadProgress = (songId) => {
-  if (typeof localStorage === 'undefined') return null;
+  if (typeof localStorage === 'undefined') return { value: null, corrupt: false };
   try {
     const data = localStorage.getItem(`${PRACTICE_PROGRESS_KEY}-${songId}`);
-    if (data) return JSON.parse(data);
+    if (data) {
+      try {
+        return { value: JSON.parse(data), corrupt: false };
+      } catch (e) {
+        // Corrupted stored data (issue #839): drop it so it does not keep
+        // failing on every reload, and signal the caller so the user can be
+        // notified that their preferences were reset.
+        try { localStorage.removeItem(`${PRACTICE_PROGRESS_KEY}-${songId}`); } catch {}
+        return { value: null, corrupt: true };
+      }
+    }
   } catch (e) {
-    // localStorage not available or parse error — silently degrade
+    // localStorage not available — silently degrade
   }
-  return null;
+  return { value: null, corrupt: false };
 };
 
 const saveProgress = (songId, streak, totalCorrect) => {
@@ -362,16 +372,21 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  // Tracks whether any loaded practice-progress payload was corrupted, so we
+  // can notify the user once after mount (issue #839).
+  const corruptRef = useRef(false);
   const [countdown, setCountdown] = useState(null);
   const [streak, setStreak] = useState(() => {
     const sid = initialSongId || PRACTICE_SONGS[0].id;
-    const p = loadProgress(sid);
-    return p ? p.streak : 0;
+    const result = loadProgress(sid);
+    if (result.corrupt) corruptRef.current = true;
+    return result.value ? result.value.streak : 0;
   });
   const [totalCorrect, setTotalCorrect] = useState(() => {
     const sid = initialSongId || PRACTICE_SONGS[0].id;
-    const p = loadProgress(sid);
-    return p ? p.totalCorrect : 0;
+    const result = loadProgress(sid);
+    if (result.corrupt) corruptRef.current = true;
+    return result.value ? result.value.totalCorrect : 0;
   });
   const [feedback, setFeedback] = useState(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
@@ -379,6 +394,17 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
   const [audioReady, setAudioReady] = useState(true); // optimistic; flips to false when AudioContext can't reach 'running'
   const [isPlayingSound, setIsPlayingSound] = useState(false);
   const { add: addToast } = useToast();
+
+  // Notify the user once if any saved practice progress was corrupted and
+  // reset (issue #839). Runs after mount so addToast is available.
+  React.useEffect(() => {
+    if (corruptRef.current) {
+      addToast(
+        'Your saved practice progress was corrupted and has been reset to defaults.'
+      );
+      corruptRef.current = false;
+    }
+  }, [addToast, corruptRef]);
 
   // Ref mirrors of state that the rAF playback loop reads directly. Using refs
   // here avoids the stale-closure bug (#267) where the loop kept re-invoking the
@@ -954,9 +980,10 @@ function PracticeMode({ instrument = 'ukulele', setInstrument: setInstrumentProp
               // persists across tab switches (issue #637).
               onSongChange?.(song.id);
               // Load saved progress for the new song (issue #161)
-              const p = loadProgress(song.id);
-              setStreak(p ? p.streak : 0);
-              setTotalCorrect(p ? p.totalCorrect : 0);
+              const result = loadProgress(song.id);
+              if (result.corrupt) corruptRef.current = true;
+              setStreak(result.value ? result.value.streak : 0);
+              setTotalCorrect(result.value ? result.value.totalCorrect : 0);
             }}
             disabled={isPlaying}
             className="song-selector"
