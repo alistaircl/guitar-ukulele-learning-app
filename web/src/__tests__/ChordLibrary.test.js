@@ -163,6 +163,16 @@ test('clicking a chord card shows its variations (issue #598)', () => {
   expect(screen.getAllByText(/barre/i).length).toBeGreaterThan(0);
 });
 
+// Regression guard for issue #829: chord cards in the grid expose a play
+// button to preview the chord audio without navigating to the detail view.
+test('chord cards render a play button in the grid view (issue #829)', () => {
+  render(<ChordLibrary />);
+  const playButtons = screen.getAllByRole('button', { name: /Play .* chord sound/i });
+  expect(playButtons.length).toBeGreaterThan(0);
+  const cCard = screen.getByText('C').closest('[role="button"]');
+  expect(cCard).toBeTruthy();
+});
+
 // Regression guard for issue #675: Chord Library chords are clickable
 // for detailed view (click and keyboard Enter both open ChordPage).
 test('chord cards are clickable for detailed view (issue #675)', () => {

@@ -98,6 +98,8 @@ function playChordFor(chordName, onError) {
   }
 }
 
+export { playChordFor };
+
 function ChordDetail({ chord, showPrimaryLabel = false, onClose }) {
   const variations = chord.variations || [];
   const [isPlayingChord, setIsPlayingChord] = useState(false);
