@@ -144,3 +144,26 @@ test('Start button activates the tuner (issue #599)', async () => {
     navigator.mediaDevices = originalMediaDevices;
   }
 });
+
+// Regression guard for issue #828: reference tone buttons are disabled
+// (and visually dimmed) when the Web Audio API is unavailable, instead of
+// showing an error only after the user clicks them.
+test('reference tone buttons are disabled when Web Audio API is unavailable (issue #828)', () => {
+  const originalAudioContext = window.AudioContext;
+  const originalWebkit = window.webkitAudioContext;
+  window.AudioContext = undefined;
+  window.webkitAudioContext = undefined;
+  try {
+    render(<Tuner />);
+    // Select a tuning to reveal its reference-tone buttons
+    fireEvent.click(screen.getByRole('button', { name: /Standard \(GCEA\) tuning/i }));
+    const toneButtons = screen.getAllByRole('button', { name: /Play reference tone for /i });
+    expect(toneButtons.length).toBeGreaterThan(0);
+    toneButtons.forEach((btn) => {
+      expect(btn.disabled).toBe(true);
+    });
+  } finally {
+    window.AudioContext = originalAudioContext;
+    window.webkitAudioContext = originalWebkit;
+  }
+});

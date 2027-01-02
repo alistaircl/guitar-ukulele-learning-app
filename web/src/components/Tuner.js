@@ -593,7 +593,7 @@ function Tuner({ instrument: instrumentProp, setInstrument: setInstrumentProp } 
             {tuning === key && (
               <div className="reference-tones">
                 {TUNINGS[key].notes.map((note, idx) => (
-                  <button type="button" key={note} className={`tone-btn${playingToneNote === note ? ' playing' : ''}`} onClick={() => playReferenceTone(TUNINGS[key].freq[idx], note)} aria-label={`Play reference tone for ${note}`} aria-pressed={playingToneNote === note} style={{ background: playingToneNote === note ? 'var(--accent-primary)' : 'var(--bg-panel)', color: playingToneNote === note ? 'white' : 'var(--text-primary)' }}>
+                  <button type="button" key={note} className={`tone-btn${playingToneNote === note ? ' playing' : ''}`} onClick={() => playReferenceTone(TUNINGS[key].freq[idx], note)} aria-label={`Play reference tone for ${note}`} aria-pressed={playingToneNote === note} disabled={!(window.AudioContext || window.webkitAudioContext)} style={{ background: playingToneNote === note ? 'var(--accent-primary)' : 'var(--bg-panel)', color: playingToneNote === note ? 'white' : 'var(--text-primary)', opacity: !(window.AudioContext || window.webkitAudioContext) ? 0.5 : 1, cursor: !(window.AudioContext || window.webkitAudioContext) ? 'not-allowed' : 'pointer' }}>
                     {note}
                   </button>
                 ))}
