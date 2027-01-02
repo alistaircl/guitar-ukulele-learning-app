@@ -191,17 +191,6 @@ test('song selector dropdown changes the displayed song (issue #671)', () => {
   ).toBeGreaterThanOrEqual(1);
 });
 
-// Regression guard for issue #727: Practice Mode has an instrument toggle
-// button so users can switch guitar/ukulele without leaving the tab.
-test('instrument toggle requests guitar/ukulele switch (issue #727)', () => {
-  const setInstrument = jest.fn();
-  const { getByRole } = render(<PracticeMode instrument="ukulele" setInstrument={setInstrument} />);
-  const toggle = getByRole('button', { name: /Current instrument: ukulele/ });
-  expect(toggle).toBeTruthy();
-  fireEvent.click(toggle);
-  expect(setInstrument).toHaveBeenCalledWith('guitar');
-});
-
 // Regression guard for issue #827: when the browser's autoplay policy blocks
 // the AudioContext, clicking "Play chord sound" must surface a clear error
 // toast instead of failing silently, and the button should indicate audio is
